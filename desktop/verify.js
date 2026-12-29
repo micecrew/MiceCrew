@@ -1,7 +1,8 @@
 // Loaded only by --verify-ui in an isolated WKWebView with a temporary database.
 async function verifyDesk() {
   const initial = document.documentElement.lang;
-  const copy = (zh, en) => (initial === "en" ? en : zh);
+  const copy = (zh, en, hans) =>
+    initial === "zh-Hans" ? hans : initial === "en" ? en : zh;
   const one = (selector) => document.querySelector(selector);
   const all = (selector) => [...document.querySelectorAll(selector)];
   const expect = (value, label) => {
@@ -40,7 +41,7 @@ async function verifyDesk() {
     const canvas = opening?.querySelector("canvas");
     expect(
       opening?.getAttribute("aria-label") ===
-        copy("略過 MiceCrew 開場動畫", "Skip MiceCrew intro") &&
+        copy("略過 MiceCrew 開場動畫", "Skip MiceCrew intro", "跳过 MiceCrew 开场动画") &&
         canvas?.width > 0 && canvas.height > 0 &&
         getComputedStyle(opening).position === "fixed",
       "Packaged Solo OFF opening with localized skip action",
@@ -113,15 +114,27 @@ async function verifyDesk() {
   };
   checkBrand();
   expect(
-    preferredLanguage("en-GB") === "en" &&
-      preferredLanguage("zh-Hant-TW") === "zh-Hant" &&
-      preferredLanguage("zh-CN") === "zh-Hans" &&
-      preferredLanguage("es-MX") === "es" &&
-      preferredLanguage("fr-FR") === "en",
+    preferredLanguage(null, ["en-GB", "zh-TW"]) === "en" &&
+      preferredLanguage(null, ["fr", "es-MX", "en"]) === "es" &&
+      preferredLanguage("es", ["zh-CN"]) === "es" &&
+      preferredLanguage(null, ["ja-JP", "zh-Hant-TW", "en"]) === "zh-Hant" &&
+      preferredLanguage(null, ["fr-FR"]) === "en" &&
+      preferredLanguage("en", ["zh-TW"]) === "en" &&
+      preferredLanguage("zh-Hant", ["zh-CN"]) === "zh-Hant" &&
+      preferredLanguage("zh-Hans", ["en-US"]) === "zh-Hans" &&
+      ["zh-TW", "zh-HK", "zh-MO", "zh-Hant-CN", "zh"].every(
+        (tag) => preferredLanguage(null, [tag]) === "zh-Hant"
+      ) &&
+      ["zh-CN", "zh-SG", "zh_MY", "zh-Hans", "zh_Hans_HK"].every(
+        (tag) => preferredLanguage("invalid", ["fr", tag, "en"]) === "zh-Hans"
+      ),
     "First recognized language or explicit preference",
   );
   const switchTo = (language) => {
-    const option = one('#language button[lang="' + language + '"]');
+    if (!one("#extras").open) one("#extras summary").click();
+    if (one("#language").hidden) one("#languageButton").click();
+    const option = one('#extras #language button[lang="' + language + '"]');
+    expect(option?.offsetWidth > 0, "Language choice is visible in the submenu");
     option.click();
     checkBrand();
     expect(
@@ -131,7 +144,8 @@ async function verifyDesk() {
         all("#language button").every((b) =>
           (getComputedStyle(b.querySelector("svg")).display !== "none") === (b === option)
         ) &&
-        !one("#extras").open,
+        !one("#extras").open && one("#language").hidden &&
+        one("#languageButton").getAttribute("aria-expanded") === "false",
       "Switch language to " + language,
     );
   };
@@ -235,7 +249,7 @@ async function verifyDesk() {
   one("#foldTasks").click();
   await until(
     () =>
-      one("#sync").textContent === copy("本機模式", "Local mode") &&
+      one("#sync").textContent === copy("本機模式", "Local mode", "本地模式") &&
       one(".local-cards") &&
       !one(".agent") &&
       !one("#people button"),
@@ -250,29 +264,58 @@ async function verifyDesk() {
   );
   one("#showSidebar").click();
   expect(!document.body.classList.contains("collapsed"), "Restore sidebar");
-  const languages = all("#language button");
+  const languages = all("#extras #language button");
   expect(
-    !one("#extras").open && languages.length === 4 &&
+    !one("#extras").open && !one("#language").offsetWidth &&
+      one("#extras summary > svg path").getAttribute("d") === shapes.more,
+    "Only the ellipsis and connection status show before opening More",
+  );
+  one("#extras summary").click();
+  const languageRow = one("#extras #languageButton");
+  const keyOn = (target, key) =>
+    target.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key }));
+  expect(
+    languageRow.offsetWidth > 0 && languageRow.textContent.trim() === "Language" &&
+      languageRow.getAttribute("aria-expanded") === "false" &&
+      languages.every((b) => !b.offsetWidth),
+    "More contains a single Language entry in every interface",
+  );
+  const rowTop = languageRow.getBoundingClientRect().top;
+  languageRow.click();
+  expect(
+    languageRow.getAttribute("aria-expanded") === "true" &&
+      languageRow.getBoundingClientRect().top === rowTop && languages.length === 4 &&
       languages.map((b) => b.textContent.trim()).join("/") === "繁體中文/简体中文/English/Español" &&
       languages.every((b) => {
         const rect = b.getBoundingClientRect();
         return rect.width > 0 && rect.bottom <= innerHeight + 1 &&
           b.scrollWidth <= b.clientWidth + 1 &&
-          b.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+          [8, rect.width / 2, rect.width - 8].every((x) =>
+            b.contains(document.elementFromPoint(rect.x + x, rect.y + rect.height / 2))
+          );
       }) &&
       one('#language [aria-pressed="true"]').lang === initial,
-    "All four language names are visible and clickable without opening settings",
+    "All four language names are clickable without shifting the settings rows",
   );
-  one("#extras summary").click();
+  keyOn(languageRow, "Escape");
   expect(
-    one("#extras").open && !one("#extras #language") && one("#language").offsetWidth > 0,
-    "Language choices remain visible below settings",
+    one("#extras").open && one("#language").hidden && document.activeElement === languageRow,
+    "First Escape returns to the Language button",
   );
-  one("#extras").dispatchEvent(
-    new KeyboardEvent("keydown", { bubbles: true, key: "Escape" }),
-  );
-  expect(!one("#extras").open, "Escape dismisses menu");
+  keyOn(languageRow, "ArrowRight");
+  expect(document.activeElement.lang === initial, "ArrowRight focuses current language");
+  keyOn(document.activeElement, "ArrowDown");
+  expect(languages.includes(document.activeElement) && document.activeElement.lang !== initial &&
+    document.documentElement.lang === initial, "Arrow keys move focus without changing language");
+  keyOn(document.activeElement, "ArrowLeft");
+  expect(one("#language").hidden && document.activeElement === languageRow, "ArrowLeft returns to More");
+  keyOn(languageRow, "Escape");
+  expect(!one("#extras").open, "Escape closes More");
   one("#extras summary").click();
+  languageRow.click();
+  one("#extras summary").click();
+  one("#extras summary").click();
+  expect(one("#language").hidden, "Opening More again resets the submenu");
   switchTo(initial === "en" ? "zh-Hant" : "en");
   switchTo(initial);
   one(".local-cards").click();
@@ -283,16 +326,34 @@ async function verifyDesk() {
     "Local cards are opt-in and never marked as authorized",
   );
   expect(
-    one("#headline").textContent === copy("工作總覽", "Overview"),
+    one("#headline").textContent === copy("工作總覽", "Overview", "工作概览"),
     "Initial language",
   );
-  for (const [code, label, heading] of [
-    ["zh-Hans", "新对话", "工作概览"], ["es", "Nuevo chat", "Resumen"],
-  ]) {
-    switchTo(code);
-    expect(one("#new span").textContent.trim() === label &&
-      one("#headline").textContent.trim() === heading, "Localized controls in " + code);
-  }
+  switchTo("zh-Hans");
+  expect(
+    locale() === "zh-CN" && one("#new span").textContent.trim() === "新对话" &&
+      one("#quickWrite").getAttribute("aria-label") === "新对话" &&
+      one("#query").placeholder === "搜索任务与记录" &&
+      tr("sideFiles") === "文件" && tr("schedules") === "定时任务" &&
+      tr("grantCount", { n: 2 }) === "已授权 2 台" &&
+      localizeError("請重新登入雲端。") === "请重新登录云端。" &&
+      localizeError("使用者原文") === "使用者原文",
+    "Simplified Chinese workspace, controls, formatting and known errors only",
+  );
+  expect(
+    suggestedCadence("请每隔 30 分钟整理新闻")?.minutes === 30 &&
+      suggestedCadence("每小时检查状态")?.minutes === 60 &&
+      suggestedCadence("每周更新")?.minutes === 10080 &&
+      reportLine("定时汇报 | 已启用 | 每天 09:00 | Asia/Taipei", Date.now())?.state === "active" &&
+      !reportLine("定时请求 | 每天 | UTC\n定时汇报 | 已启用 | 每天 09:00 | Asia/Taipei", Date.now()),
+    "Simplified Chinese schedule hints and report parsing",
+  );
+  switchTo("es");
+  expect(
+    one("#new span").textContent.trim() === "Nuevo chat" &&
+      one("#headline").textContent.trim() === "Resumen",
+    "Spanish workspace controls",
+  );
   switchTo("zh-Hant");
   switchTo("en");
   expect(
@@ -391,7 +452,7 @@ async function verifyDesk() {
   );
   one("#close").click();
   expect(
-    one("#sync").textContent === copy("示範資料", "Demo data") &&
+    one("#sync").textContent === copy("示範資料", "Demo data", "演示数据") &&
       !one("#sampleBar").hidden &&
       one("#new").hidden,
     "Demo boundary",
@@ -465,7 +526,7 @@ async function verifyDesk() {
   one("#exit").click();
   await until(
     () =>
-      one("#sync").textContent === copy("本機模式", "Local mode") &&
+      one("#sync").textContent === copy("本機模式", "Local mode", "本地模式") &&
       one(".spotlight"),
     "Return from demo",
   );
@@ -499,7 +560,7 @@ async function verifyDesk() {
   );
   one(".tile").click();
   all("#turnActions button")
-    .find((b) => b.textContent === copy("重新開啟", "Reopen"))
+    .find((b) => b.textContent === copy("重新開啟", "Reopen", "重新打开"))
     .click();
   await until(
     () => !busy && activeTask()?.status === "draft",
@@ -653,7 +714,7 @@ async function verifyDesk() {
   one("button.item").click();
   one("#taskMore").click();
   all("#content button")
-    .find((b) => b.textContent === copy("標為完成", "Mark done"))
+    .find((b) => b.textContent === copy("標為完成", "Mark done", "标为完成"))
     .click();
   await waitForSave("Complete second task");
   navigate("machines");
@@ -814,8 +875,8 @@ async function verifyDesk() {
     navigate("home");
     await refresh(true);
     expect(
-      one("#sync").textContent === copy("雲端已連線", "Cloud connected") &&
-        one("#syncDetail").textContent.includes(copy("驗證至", "Valid until")),
+      one("#sync").textContent === copy("雲端已連線", "Cloud connected", "云端已连接") &&
+        one("#syncDetail").textContent.includes(copy("驗證至", "Valid until", "验证至")),
       "Cloud indicator",
     );
     one("#new").click();
@@ -867,7 +928,7 @@ async function verifyDesk() {
       "Only the active grant appears in the overview and sidebar",
     );
     expect(
-      one(".grant-count").textContent === copy("已授權 1 台", "Paired · 1"),
+      one(".grant-count").textContent === copy("已授權 1 台", "Paired · 1", "已授权 1 台"),
       "Localized grant count",
     );
     search("Research Mac");
@@ -914,7 +975,7 @@ async function verifyDesk() {
       !one("#otherComputers").hidden &&
         one(".other-toggle").getAttribute("aria-expanded") === "true" &&
         machine("grok").querySelector(".connection.warn").textContent ===
-          copy("授權過期", "Access expired"),
+          copy("授權過期", "Access expired", "授权过期"),
       "Expired grants available for reconnect",
     );
     openConnection("grok");
@@ -969,8 +1030,8 @@ async function verifyDesk() {
     );
     navigate("inbox");
     expect(
-      one(".origin").textContent === copy("本機", "Local") ||
-        one(".origin").textContent === copy("原 App", "Tracked"),
+      one(".origin").textContent === copy("本機", "Local", "本地") ||
+        one(".origin").textContent === copy("原 App", "Tracked", "原应用"),
       "Inactive machines retain their tasks and source indicators in inbox",
     );
     all("button.item")
@@ -1041,7 +1102,7 @@ async function verifyDesk() {
     one('input[value="' + second + '"]').click();
     expect(
       one(".actions .primary").textContent ===
-        copy("儲存到本機", "Save on Mac") &&
+        copy("儲存到本機", "Save on Mac", "保存到本地") &&
         one("[name=note]") &&
         !one("[name=note]").disabled,
       "Mixed mode isolates local-only machines",
@@ -1218,12 +1279,12 @@ async function verifyDesk() {
     expect(
       !one("dialog[open]") &&
         !document.body.textContent.includes("測試雲端") &&
-        one("#sync").textContent === copy("本機模式", "Local mode") &&
+        one("#sync").textContent === copy("本機模式", "Local mode", "本地模式") &&
         !one(".agent") &&
         !one(".grant-dot") &&
         one(".local-cards") &&
         one("#login").textContent.includes(
-          copy("登入雲端", "Sign in to cloud"),
+          copy("登入雲端", "Sign in to cloud", "登录云端"),
         ),
       "Expired access must reveal local data only",
     );
@@ -1631,7 +1692,7 @@ async function verifyFiles(
     expect(
       !one(".drop-files").disabled &&
         one(".drop-files b").textContent ===
-          copy("選擇檔案或拖放至此", "Choose files or drop them here"),
+          copy("選擇檔案或拖放至此", "Choose files or drop them here", "选择文件或拖放到这里"),
       "Cloud picker language",
     );
     pick(a);
@@ -3491,7 +3552,7 @@ async function verifySchedules(
       field.dispatchEvent(new Event("input", { bubbles: true }));
     };
     describeSchedule(
-      copy("請每 3 小時整理新聞", "Every 3 hours review the news"),
+      copy("請每 3 小時整理新聞", "Every 3 hours review the news", "请每 3 小时整理新闻"),
     );
     expect(
       !one(".cycle-mismatch").hidden && frequency.value === "1440",
@@ -3502,7 +3563,7 @@ async function verifySchedules(
       frequency.value === "180" && one(".cycle-mismatch").hidden,
       "Apply three-hour hint explicitly",
     );
-    describeSchedule(copy("每天彙整新聞", "Daily news"));
+    describeSchedule(copy("每天彙整新聞", "Daily news", "每天汇总新闻"));
     one(".cycle-mismatch button").click();
     expect(
       frequency.value === "1440" && sim.sent.length === sentBefore,

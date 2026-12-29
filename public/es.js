@@ -181,7 +181,7 @@ const spanish = {
     chooseMenu: "Elige un equipo y un destino",
     hideSidebar: "Ocultar barra lateral",
     showSidebar: "Mostrar barra lateral",
-    extras: "Ajustes y demo",
+    extras: "Ajustes · Language",
     synced: "Actualizado {time}",
     activity: "Actividad",
     homeView: "Vista general",

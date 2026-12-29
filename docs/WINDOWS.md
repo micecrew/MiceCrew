@@ -9,7 +9,7 @@ The Windows 11 preview runs in your default browser. The local server and SQLite
 1. Install [Node.js](https://nodejs.org/) 22.19 or newer. Open a new **Command Prompt** or **PowerShell** window and check `node --version`.
 2. Extract the entire archive into a private, writable folder on a local drive. Choose a folder outside OneDrive, network shares and the program installation directories. Open the folder that contains `local.mjs`.
 3. Double-click `start.cmd` or open a terminal in that folder and run `node local.mjs`. Leave the console open. The launcher starts the local server and asks Windows to open your default browser. It does not install packages or create cloud resources.
-4. Choose **View demo** from the gear menu in the lower left to explore sample data. Exit the demo to save your own tasks. Press **Alt+N**, choose a computer, type a short task and press **Enter**.
+4. Choose **⋯ → View demo** at the bottom of the sidebar to explore sample data. Exit the demo to save your own tasks. Press **Alt+N**, choose a computer, type a short task and press **Enter**.
 5. Press **Ctrl+C** in the console to stop the server, then close the tab. Start from the same folder to reopen your saved work. Closing the tab alone leaves the server running.
 
 Keep the launch link private. It contains a one-time credential valid for 60 seconds. If the browser fails to open, stop the previous process and run `node local.mjs --print-url` in a private terminal. Open the full link on this PC. Restart to get a fresh link. Never paste it in chat, logs, screenshots or issues.
@@ -26,7 +26,7 @@ Click the opening or press **Esc** to skip it. MiceCrew respects the system sett
 | Find on page (when supported by the browser) | `Alt+F` |
 | New line / Back | `Shift+Enter` / `Esc` |
 
-Files appear when storage is enabled or in the demo. Use the sidebar if your browser or keyboard layout reserves a shortcut. Use the language buttons at the bottom of the sidebar to select English, Traditional Chinese, Simplified Chinese or Spanish.
+Files appear when storage is enabled or in the demo. Use the sidebar if your browser or keyboard layout reserves a shortcut. Open **⋯ → Language** at the bottom of the sidebar to select English, Traditional Chinese, Simplified Chinese or Spanish. Arrow keys move through the choices. Escape returns to the previous menu.
 
 ## Troubleshooting
 
@@ -48,7 +48,7 @@ Windows 11 預覽版使用預設瀏覽器，工作台和 SQLite 資料庫都在�
 1. 安裝 [Node.js](https://nodejs.org/) 22.19 以上版本，重開終端機，執行 `node --version` 確認版本。
 2. 將整份 ZIP 解壓到只有自己能寫入的本機資料夾，避開 OneDrive、網路磁碟和程式安裝目錄。找到含有 `local.mjs` 的那一層。
 3. 雙擊 `start.cmd` 或在該資料夾開啟終端機，執行 `node local.mjs`。使用期間保留黑色的命令視窗。試用不用安裝 npm 套件或申請雲端帳號。
-4. 在側欄下方選擇語言，按齒輪選「示範看板」。退出示範後按 **Alt+N**，選擇一台電腦，輸入任務後按 **Enter**。按 **Alt+K** 搜尋、**Alt+3** 看任務看板、**Alt+7** 看排程。
+4. 按側欄左下角的 **⋯**，選 **Language** 切換語言，或選「示範看板」試用。退出示範後按 **Alt+N**，選擇一台電腦，輸入任務後按 **Enter**。按 **Alt+K** 搜尋、**Alt+3** 看任務看板、**Alt+7** 看排程。
 5. 回到終端機按 **Ctrl+C** 停止服務。單獨關閉瀏覽器分頁，服務還會繼續執行。從同一資料夾重開，確認能找到剛才的任務。
 
 瀏覽器沒有自動開啟時，先停止原程序，再於私人終端機執行 `node local.mjs --print-url`。在同一台電腦上於 60 秒內開啟完整網址。連結只能用一次，請勿貼到聊天、截圖或問題回報。若 Windows 提示安全限制，先確認來源與裝置政策，保留系統保護設定。

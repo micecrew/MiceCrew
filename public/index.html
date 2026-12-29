@@ -97,18 +97,21 @@
               <span data-text="sideGroup">電腦分組</span>
               <select id="groupComputers" disabled data-label="groupBy"></select>
             </label>
+            <div id="languagePicker">
+              <button id="languageButton" type="button" lang="en" aria-controls="language" aria-expanded="false">Language</button>
+              <div id="language" role="group" aria-labelledby="languageButton" hidden>
+                <button type="button" lang="zh-Hant" value="zh-Hant">繁體中文</button>
+                <button type="button" lang="zh-Hans" value="zh-Hans">简体中文</button>
+                <button type="button" lang="en" value="en">English</button>
+                <button type="button" lang="es" value="es">Español</button>
+              </div>
+            </div>
             <button id="demo" disabled>
               <span data-text="demoBoard">示範看板</span>
             </button>
             <button id="quota" type="button" hidden></button>
           </div>
         </details>
-        <div id="language" role="group" aria-label="語言 / Language">
-          <button type="button" lang="zh-Hant" value="zh-Hant">繁體中文</button>
-          <button type="button" lang="zh-Hans" value="zh-Hans">简体中文</button>
-          <button type="button" lang="en" value="en">English</button>
-          <button type="button" lang="es" value="es">Español</button>
-        </div>
       </div>
     </aside>
     <button

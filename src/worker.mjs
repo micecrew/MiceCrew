@@ -90,7 +90,7 @@ async function mcp(env, req) {
           tools: {},
           ...(s.provider === "dot" ? { events: {} } : {}),
         },
-        serverInfo: { name: "micecrew", version: "0.20.2" },
+        serverInfo: { name: "micecrew", version: "0.20.5" },
         instructions:
           (s.tracking ? scheduleGuide + "\n" : "") +
           instructions(!!env.FILES, s.tracking),

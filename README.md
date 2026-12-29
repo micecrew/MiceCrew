@@ -52,7 +52,7 @@ The board opens in your default browser. A fresh workspace needs no npm install,
 | [Windows 11](docs/WINDOWS.md) | `start.cmd` | `Alt+N` / `Alt+K` | Browser preview |
 | [macOS 14+](desktop/README.md) | `start.command` | `⌘N` / `⌘K` | Browser or optional native app |
 
-1. Choose a language at the bottom of the sidebar. Click the gear and select **View demo** to explore sample tasks and schedules. The demo never sends work.
+1. Click **⋯** at the bottom of the sidebar. Choose **Language** to switch languages, or **View demo** to explore sample tasks and schedules. The demo never sends work.
 2. Exit the demo. Select **New chat**, choose a computer, type a task and press **Enter**. In local mode, you track progress yourself.
 3. Press **Ctrl+C** in the terminal to stop. Start again from the same folder to see your saved tasks.
 

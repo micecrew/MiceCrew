@@ -9,31 +9,28 @@ const initialLanguage =
   window.miceCrewLanguage ?? localStorage.getItem("micecrew.language");
 const catalogs = { "zh-Hans": simplifiedChinese, es: spanish };
 const supportedLanguages = ["zh-Hant", "en", ...Object.keys(catalogs)];
-function preferredLanguage(tag) {
-  const [base, ...parts] = String(tag || "")
-    .toLowerCase()
-    .split(/[-_]/);
-  if (base === "es") return "es";
-  if (base !== "zh") return "en";
-  if (parts.includes("hant")) return "zh-Hant";
-  if (parts.includes("hans")) return "zh-Hans";
-  return parts.some((v) => ["tw", "hk", "mo"].includes(v))
-    ? "zh-Hant"
-    : "zh-Hans";
+function preferredLanguage(saved, preferences) {
+  if (supportedLanguages.includes(saved)) return saved;
+  for (const tag of preferences) {
+    const [base, scriptOrRegion] = String(tag).toLowerCase().split(/[-_]/);
+    if (base === "es" || base === "en") return base;
+    if (base === "zh")
+      return ["hans", "cn", "sg", "my"].includes(scriptOrRegion)
+        ? "zh-Hans"
+        : "zh-Hant";
+  }
+  return "en";
 }
-let language = supportedLanguages.includes(initialLanguage)
-  ? initialLanguage
-  : preferredLanguage(navigator.language);
+let language = preferredLanguage(
+  initialLanguage,
+  navigator.languages?.length ? navigator.languages : [navigator.language],
+);
 // Format only built-in labels, before inserting task titles or account names.
 function platformCopy(template, locale) {
   if (!windowsUI) return template;
   const label = template.replaceAll("⌘C", "Ctrl+C").replaceAll("⌘", "Alt+");
   if (locale === "es") return label;
-  if (locale === "zh-Hans")
-    return label
-      .replaceAll("这台 Mac ", "这台电脑")
-      .replaceAll("这台 Mac", "这台电脑")
-      .replaceAll(" Mac", "电脑");
+  if (locale === "zh-Hans") return label.replace(/ ?\bMac\b ?/g, "电脑");
   if (locale === "en")
     return label
       .replaceAll("On Mac", "On this PC")
@@ -344,7 +341,7 @@ const messages = {
   chooseMenu: ["選擇電腦和儲存方式", "Choose a computer and destination"],
   hideSidebar: ["收合側邊欄", "Hide sidebar"],
   showSidebar: ["展開側邊欄", "Show sidebar"],
-  extras: ["設定與示範看板", "Settings and demo"],
+  extras: ["設定 · Language", "Settings · 語言"],
   synced: ["{time} 更新", "Updated {time}"],
   activity: ["電腦動態", "Activity"],
   homeView: ["總覽顯示方式", "Overview view"],

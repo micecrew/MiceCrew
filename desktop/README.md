@@ -1,4 +1,4 @@
-# MiceCrew 0.20.2 · Mac 使用手冊
+# MiceCrew 0.20.5 · Mac 使用手冊
 
 本頁說明 Mac 原生 App。瀏覽器版請看[快速開始](../README.zh-Hant.md#快速開始)和 [Windows 指南](../docs/WINDOWS.md#繁體中文)。Mac 建置方式為在專案根目錄執行 `./desktop/build.sh`，將 `MiceCrew.app` 保留在 `local.mjs` 旁。
 
@@ -7,8 +7,8 @@
 - 「新對話」、「搜尋」、「等我處理」和「排程」可以直接開啟。支援附件的雲端工作區還會顯示「檔案」。展開「任務」可進入工作總覽、任務看板和歷史紀錄。
 - 「任務」、「已授權電腦」和「最近任務」可以各自收合，Mac 會記住這三個區塊的開合狀態。示範看板的調整不會影響個人設定。
 - 「最近任務」先列出五筆，包括你正在看的對話。按「顯示更多」查看這次已載入的其他對話，按「顯示較少」回到精簡清單。
-- 點「已授權電腦」旁的「管理」、從左下角齒輪選「電腦管理」或按 **⌘5**，都會開啟同一份電腦清單。可在這裡查看分工、未結案任務、授權與同步狀態。尚未連線時，側欄直接顯示「電腦管理」。
-- 左下角顯示繁體中文、简体中文、English 和 Español，勾號標出目前語言。點連線狀態或齒輪可調整側欄分組、進入示範看板及查看容量。用量達 80% 時，側欄會主動提醒。按提醒會開啟「檔案」，下載仍需手動確認。
+- 點「已授權電腦」旁的「管理」、從左下角的「⋯」選「電腦管理」或按 **⌘5**，都會開啟同一份電腦清單。可在這裡查看分工、未結案任務、授權與同步狀態。尚未連線時，側欄直接顯示「電腦管理」。
+- 點左下角的「⋯」或連線狀態，可切換語言、調整側欄分組、進入示範看板及查看容量。用量達 80% 時，側欄會主動提醒。按提醒會開啟「檔案」，下載仍需手動確認。
 
 ## 先看哪些事需要你
 
@@ -87,7 +87,8 @@ Bot 可在進度回報的最後一行提供明確狀態。下面是格式範例�
 - 「電腦動態」依序優先顯示待回覆、遇到阻礙、執行中的工作，最後是其他未結案任務。只有一台時最多列三件，多台時每台顯示一件，名稱旁的 **+數字** 表示還有幾件未結案。沒有未結案任務時顯示最近結案的工作。
 - 「任務清單」可依狀態找任務。按電腦名稱只看這台的工作，按「返回工作總覽」清除篩選。查看所有電腦的工作可按 ⌘3。
 - 側欄左上方的圖示可收合或展開側欄。側欄底部顯示最近一次成功更新的時間，將游標停在「雲端已連線」可查看驗證期限。視窗可見時每 15 秒檢查一次，重新顯示時立即更新。綠點表示這台電腦的授權有效，最近聯絡時間依實際回報顯示。
-- 在側欄下方選擇繁體中文、简体中文、English 或 Español。也能使用 Mac 選單列的「MiceCrew → 語言」。工作台會記住偏好，選單列和 Dock 會同步切換。分工、任務與回報保留原文。
+- 在側欄左下角選 **⋯ → Language**，可切換繁體中文、简体中文、English 或 Español。勾號標出目前語言。側欄收合時可使用 Mac 選單列的「MiceCrew → 語言」。選單列和 Dock 會同步切換，分工、任務與回報保留原文。
+- 未手動指定時，工作台會依 Mac 或瀏覽器的偏好順序選擇第一個支援的語言。中文優先使用明確指定的 Hans 或 Hant，否則中國大陸、新加坡及馬來西亞使用簡中，其他地區與未指定地區的中文使用繁中。沒有相符語言時使用英文。Mac 會記住手動選擇，瀏覽器版僅限同一本機網址與連接埠。
 
 ## 連線中斷時
 
@@ -139,7 +140,7 @@ MCP 工具說明、複製給助理的指令與新產生的排程規則一律用�
 首次開啟或更新後，macOS 可能會要求存取「桌面」資料夾。工作台需要讀寫專案內的設定和本機資料庫。請只在確認提示來自你剛開啟的「MiceCrew」後決定是否允許。
 
 1. 按電腦清單旁的「管理」或 **⌘5** 開啟「電腦管理」，再按「新增電腦」。選擇平台並輸入名稱，例如「Dot 02」或「Grok Bot 市場研究」。每台名稱需不同，建好後可改名。平台固定，分工與專案可以稍後補上。
-2. 總覽有五台以上時預設用清單顯示，可在右上切回卡片。在專案欄填入相同名稱即可歸在同一組。當側欄有多台電腦且已填寫專案時，點左下角齒輪，可依平台或專案分組。總覽、等我處理、看板與歷史紀錄都能依平台及專案篩選。
+2. 總覽有五台以上時預設用清單顯示，可在右上切回卡片。在專案欄填入相同名稱即可歸在同一組。當側欄有多台電腦且已填寫專案時，點左下角的「⋯」，可依平台或專案分組。總覽、等我處理、看板與歷史紀錄都能依平台及專案篩選。
 3. 按 **⌘N** 後選擇電腦。五台以上時可以直接搜尋名稱、平台、分工或專案。確認選取的名稱及連線狀態，再儲存或派工。要轉派本機任務，可點開任務，按右上方 **⋯** 再按「編輯任務與進度」，選擇其他電腦後儲存。
 4. 電腦管理列右側的鉛筆可編輯名稱、專案與分工。封存前需要先完成或轉派未結案任務，並關閉配對及解除授權。封存只隱藏電腦，已完成任務與歷程會保留。按「已封存」即可還原。
 5. 原有四台保留相同代號和資料。新增的每台電腦都有固定代號，編輯頁可展開「電腦代號」。改名不會改變任務歸屬。
@@ -201,9 +202,11 @@ When connected to the cloud, the bottom left shows the last successful check. Ho
 
 During a brief outage the app keeps your last view and unsent drafts while the session remains valid. It retries the read after 3 seconds and continues its regular checks. A rate limit skips the early retry. Reconnecting never resends tasks, replies or files. Hover over the connection status for the latest failure time and type. An expired or denied login clears cloud content and unsent drafts.
 
-Click the connection status or gear at the bottom left and select **Computers** to open the same directory as **Manage** in the sidebar or **⌘5**. The menu also lets you check storage, group the sidebar by project or platform, or try the demo.
+Click the connection status or **⋯** at the bottom left and select **Computers** to open the same directory as **Manage** in the sidebar or **⌘5**. The menu also lets you check storage, group the sidebar by project or platform, or try the demo.
 
-Select **繁體中文**, **简体中文**, **English** or **Español** at the bottom of the sidebar or use **MiceCrew → Language** in the menu bar. The app remembers your preference. Task text and reports stay in their original language.
+Open **⋯ → Language** at the bottom of the sidebar or use **MiceCrew → Language** in the Mac menu bar. Choose **繁體中文**, **简体中文**, **English** or **Español**. A checkmark shows the current language. Task text and reports stay in their original language.
+
+Until you choose a language, MiceCrew uses the first supported language in your Mac or browser preferences. Explicit Hans and Hant scripts take priority over the region. Chinese defaults to Simplified for China, Singapore and Malaysia and Traditional elsewhere. If no language matches, MiceCrew uses English. The Mac app saves your choice across launches. A browser remembers it for the same local address and port.
 
 Open **Computers** (⌘5) and choose **Add computer**. Choose a platform, give the computer a unique name, and optionally enter a project and role. You can add several computers on the same platform. Each has a permanent ID. Use the pencil to rename a computer, or the archive icon to hide it after finishing or reassigning open work and disconnecting it. Restore it from **Archived** to keep using the same ID and history.
 
@@ -284,4 +287,5 @@ node --test test/mac.test.mjs desktop/local.test.mjs
 ./desktop/build.sh
 ./MiceCrew.app/Contents/MacOS/MiceCrew --verify-ui
 ./MiceCrew.app/Contents/MacOS/MiceCrew --verify-ui --english
+./MiceCrew.app/Contents/MacOS/MiceCrew --verify-ui --simplified
 ```

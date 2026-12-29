@@ -52,7 +52,7 @@ El tablero se abrirá en el navegador predeterminado. Para probarlo en una carpe
 | [Windows 11](docs/WINDOWS.md) | `start.cmd` | `Alt+N` / `Alt+K` | Navegador, versión preliminar |
 | [macOS 14 o posterior](desktop/README.md#english-quick-start) | `start.command` | `⌘N` / `⌘K` | Navegador o aplicación nativa opcional |
 
-1. Elige el idioma al pie de la barra lateral. Pulsa el engranaje y selecciona **Ver demo** para explorar tareas y rutinas de ejemplo sin enviar nada.
+1. Pulsa **⋯** al pie de la barra lateral. Elige **Language** para cambiar de idioma o **Ver demo** para explorar tareas y rutinas de ejemplo sin enviar nada.
 2. Sal de la demo. Pulsa **Nuevo chat**, elige un equipo, escribe una tarea y pulsa **Intro**. En modo local, tú registras el progreso.
 3. Pulsa **Ctrl+C** en la terminal para detener el servicio. Al iniciarlo otra vez desde la misma carpeta, verás las tareas guardadas.
 

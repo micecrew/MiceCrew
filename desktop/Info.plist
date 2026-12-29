@@ -8,8 +8,10 @@
 <key>CFBundleExecutable</key><string>MiceCrew</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleIconFile</key><string>Desk.icns</string>
-<key>CFBundleVersion</key><string>30</string>
-<key>CFBundleShortVersionString</key><string>0.20.2</string>
+<key>CFBundleVersion</key><string>33</string>
+<key>CFBundleShortVersionString</key><string>0.20.5</string>
+<key>CFBundleLocalizations</key>
+<array><string>zh-Hant</string><string>zh-Hans</string><string>en</string><string>es</string></array>
 <key>CFBundleDevelopmentRegion</key><string>zh-Hant</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>

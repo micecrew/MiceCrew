@@ -1,6 +1,6 @@
 {
   "name": "micecrew",
-  "version": "0.20.2",
+  "version": "0.20.5",
   "private": true,
   "type": "module",
   "engines": {
@@ -20,7 +20,7 @@
     "build": "node scripts/build.mjs",
     "test": "npm run build && node --test test/*.test.mjs desktop/local.test.mjs dispatch/local.test.mjs",
     "test:local": "node --test test/mac.test.mjs test/platform.test.mjs test/i18n.test.mjs desktop/local.test.mjs",
-    "test:ui": "./desktop/build.sh && ./MiceCrew.app/Contents/MacOS/MiceCrew --verify-ui && ./MiceCrew.app/Contents/MacOS/MiceCrew --verify-ui --english",
+    "test:ui": "./desktop/build.sh && ./MiceCrew.app/Contents/MacOS/MiceCrew --verify-ui && ./MiceCrew.app/Contents/MacOS/MiceCrew --verify-ui --english && ./MiceCrew.app/Contents/MacOS/MiceCrew --verify-ui --simplified",
     "plan": "node provision.mjs --plan",
     "verify:cloud": "node provision.mjs --verify",
     "mcp:config": "node scripts/mcp-config.mjs",

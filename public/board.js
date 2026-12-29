@@ -120,7 +120,6 @@ const shapes = {
   todo: "M3 13l3-9h12l3 9v7H3z M3 13h5l2 3h4l2-3h5",
   done: "M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9 M8 12l3 3 5-6",
   gear: "M3 7h3m4 0h11M3 17h10m4 0h4 M10 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
-  settings: "M9.8 2h4.4l.6 2.5 2.2 1.3 2.5-.7 2.2 3.8-1.9 1.8v2.6l1.9 1.8-2.2 3.8-2.5-.7-2.2 1.3-.6 2.5H9.8l-.6-2.5L7 18.2l-2.5.7-2.2-3.8 1.9-1.8v-2.6L2.3 8.9l2.2-3.8 2.5.7 2.2-1.3zM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0",
   demo: "M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9 M10 8v8l6-4z",
   board: "M3 4h7v16H3zM14 4h7v12h-7z",
   search: "M16 10A6.5 6.5 0 1 1 3 10a6.5 6.5 0 0 1 13 0M14.5 15l6 6",
@@ -241,21 +240,67 @@ for (const [k, n] of Object.entries({
 }))
   $(k).prepend(icon(n));
 $("pageFind").prepend(icon("search"));
-$("language").prepend(icon("globe"));
-for (const option of $("language").querySelectorAll("button")) {
-  option.prepend(icon("check"));
+const languageButton = $("languageButton"),
+  languageList = $("language"),
+  languageOptions = [...languageList.querySelectorAll("button")];
+languageButton.prepend(icon("globe"));
+languageButton.append(icon("arrow"));
+for (const option of languageOptions) {
+  option.append(icon("check"));
   option.onclick = () => changeLanguage(option.lang);
 }
+// Keep the choices beside the row, outside the scrolling preferences panel.
+function placeLanguageList() {
+  if (languageList.hidden) return;
+  const row = languageButton.getBoundingClientRect();
+  const { offsetWidth: width, offsetHeight: height } = languageList;
+  const beside = row.right + 12 + width <= innerWidth - 8;
+  let top = row.top - 6;
+  if (!beside) top = row.top >= height + 12 ? row.top - height - 4 : row.bottom + 4;
+  const left = beside ? row.right + 12 : row.right - width;
+  languageList.style.left = Math.max(8, left) + "px";
+  languageList.style.top = Math.max(8, Math.min(top, innerHeight - height - 8)) + "px";
+}
+function showLanguages(open) {
+  languageButton.setAttribute("aria-expanded", String(open));
+  languageList.hidden = !open;
+  if (open) placeLanguageList();
+}
+languageButton.onclick = () => showLanguages(languageList.hidden);
+$("languagePicker").onkeydown = (event) => {
+  const { key, target } = event;
+  if (key === "ArrowLeft" && !languageList.hidden) {
+    showLanguages(false);
+    languageButton.focus({ preventScroll: true });
+  } else if (["ArrowDown", "ArrowUp", "ArrowRight"].includes(key)) {
+    showLanguages(true);
+    let next = languageList.querySelector('[aria-pressed="true"]');
+    if (target !== languageButton && key === "ArrowDown")
+      next = target.nextElementSibling || languageList.firstElementChild;
+    if (target !== languageButton && key === "ArrowUp")
+      next = target.previousElementSibling || languageList.lastElementChild;
+    next.focus({ preventScroll: true });
+  } else return;
+  event.preventDefault();
+};
 
 const extras = $("extras");
-extras.querySelector("summary").append(icon("settings"));
+extras.querySelector("summary").append(icon("more"));
 $("groupChoice").prepend(icon("grid"));
-document.addEventListener("click", (e) => {
-  if (!extras.contains(e.target)) extras.open = false;
+const preferences = extras.querySelector(".preferences");
+extras.addEventListener("toggle", () => {
+  if (!extras.open && !languageList.hidden) showLanguages(false);
 });
-document.addEventListener("focusin", (e) => {
+window.addEventListener("resize", placeLanguageList);
+preferences.addEventListener("scroll", placeLanguageList);
+new ResizeObserver(placeLanguageList).observe(preferences);
+function dismissPreferences(e) {
+  if (!languageList.hidden && !$("languagePicker").contains(e.target))
+    showLanguages(false);
   if (!extras.contains(e.target)) extras.open = false;
-});
+}
+document.addEventListener("click", dismissPreferences);
+document.addEventListener("focusin", dismissPreferences);
 // Page zoom can reduce the effective width below the two-column layout.
 // Keep the normal desktop sidebar preference when moving across that boundary.
 const wideSidebar = matchMedia("(min-width:761px)");
@@ -2033,7 +2078,11 @@ function loadDemo() {
 function changeLanguage(next) {
   if (dlg.open || busy || !supportedLanguages.includes(next)) return;
   const previous = language;
-  extras.open = false;
+  if (extras.open) {
+    showLanguages(false);
+    extras.open = false;
+    extras.querySelector("summary").focus({ preventScroll: true });
+  }
   // Explicitly choosing the detected language also pins it for future launches.
   const bridge = window.webkit?.messageHandlers?.language;
   if (bridge) bridge.postMessage(next);
@@ -2085,6 +2134,11 @@ document.addEventListener("keydown", (e) => {
     return;
   }
   if (e.key === "Escape" && extras.open) {
+    if (!languageList.hidden) {
+      showLanguages(false);
+      languageButton.focus({ preventScroll: true });
+      return;
+    }
     extras.open = false;
     extras.querySelector("summary").focus();
     return;
@@ -4007,7 +4061,7 @@ function parseReported(r, when) {
 function reportLine(note, stamp) {
   if (
     typeof note !== "string" ||
-    /^(?:Schedule request|排程要求)\s*[|｜]/m.test(note)
+    /^(?:Schedule request|排程要求|定时请求)\s*[|｜]/m.test(note)
   )
     return null;
   const cols = note
@@ -4019,15 +4073,18 @@ function reportLine(note, stamp) {
   if (
     cols.length < 4 ||
     cols.length > 5 ||
-    !["Schedule report", "排程回報"].includes(cols[0])
+    !["Schedule report", "排程回報", "排程回报", "定时汇报"].includes(cols[0])
   )
     return null;
   const state =
     new Map([
       ["已啟用", "active"],
+      ["已启用", "active"],
       ["已暫停", "paused"],
+      ["已暂停", "paused"],
       ["已停止", "stopped"],
       ["設定失敗", "failed"],
+      ["设置失败", "failed"],
     ]).get(cols[1]) || cols[1];
   return parseReported(
     { state, summary: cols[2], timezone: cols[3], next_run_at: cols[4] },

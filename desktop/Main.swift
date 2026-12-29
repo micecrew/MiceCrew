@@ -194,7 +194,7 @@ final class Desk: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
     let title = NSTextField(labelWithString: label("正在開啟 \(appName)", "Opening \(appName)", "正在打开 \(appName)", "Abriendo \(appName)"))
     title.font = .systemFont(ofSize: 18, weight: .semibold)
     let detail = NSTextField(
-      wrappingLabelWithString: label("正在讀取電腦與任務…", "Loading computers and tasks…", "正在读取电脑和任务…", "Cargando equipos y tareas…"))
+      wrappingLabelWithString: label("正在讀取電腦與任務…", "Loading computers and tasks…", "正在加载电脑和任务…", "Cargando equipos y tareas…"))
     detail.alignment = .center
     detail.textColor = .secondaryLabelColor
     detail.preferredMaxLayoutWidth = 440
@@ -219,7 +219,7 @@ final class Desk: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
       detail?.stringValue = self.label(
         "正在等候讀取專案資料夾。若 macOS 詢問是否允許存取，請確認後再繼續。工作台會自動載入原有資料。",
         "Waiting for access to the project folder. If macOS asks for folder access, review the request. Your existing workspace will load automatically once access is available.",
-        "正在等候访问项目文件夹。如果 macOS 请求访问权限，请核对后确认。工作台会自动加载已有数据。",
+        "正在等待访问项目文件夹。如果 macOS 询问是否允许访问，请确认后继续。工作台将自动加载原有数据。",
         "Esperando acceso a la carpeta del proyecto. Si macOS pide permiso, revisa la solicitud. Cuando haya acceso, el espacio de trabajo se cargará automáticamente."
       )
     }
@@ -232,21 +232,26 @@ final class Desk: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
     default: return english
     }
   }
-  private func initialLanguage() -> String {
-    if testing { return CommandLine.arguments.contains("--english") ? "en" : "zh-Hant" }
-    if let saved = UserDefaults.standard.string(forKey: languageKey), languages.contains(saved) {
-      return saved
+  private func preferredLanguage(_ saved: String?, preferences: [String]) -> String {
+    if let saved, languages.contains(saved) { return saved }
+    for tag in preferences {
+      let parts = tag.lowercased().split(whereSeparator: { $0 == "-" || $0 == "_" })
+      guard let code = parts.first else { continue }
+      if code == "es" || code == "en" { return String(code) }
+      if code == "zh" {
+        // A script takes priority over a region. Bare zh uses Traditional Chinese.
+        let scriptOrRegion = parts.dropFirst().first.map(String.init) ?? ""
+        return ["hans", "cn", "sg", "my"].contains(scriptOrRegion) ? "zh-Hans" : "zh-Hant"
+      }
     }
-    let preferred = Locale.preferredLanguages.first {
-      let code = $0.lowercased().prefix { $0 != "-" && $0 != "_" }
-      return ["zh", "es", "en"].contains(String(code))
-    } ?? "en"
-    let parts = preferred.lowercased().split(whereSeparator: { $0 == "-" || $0 == "_" })
-    if parts.first == "es" { return "es" }
-    guard parts.first == "zh" else { return "en" }
-    if parts.contains("hant") { return "zh-Hant" }
-    if parts.contains("hans") { return "zh-Hans" }
-    return parts.contains(where: { ["tw", "hk", "mo"].contains(String($0)) }) ? "zh-Hant" : "zh-Hans"
+    return "en"
+  }
+  private func initialLanguage() -> String {
+    if testing {
+      if CommandLine.arguments.contains("--simplified") { return "zh-Hans" }
+      return CommandLine.arguments.contains("--english") ? "en" : "zh-Hant"
+    }
+    return preferredLanguage(uiDefaults.string(forKey: languageKey), preferences: Locale.preferredLanguages)
   }
   private func installPreferences(_ controller: WKUserContentController) {
     // The page is ephemeral and loads on a new local port at every launch.
@@ -418,10 +423,10 @@ final class Desk: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
     let menu = sub(appName)
     // Language names remain available when the sidebar is hidden.
     let languages = NSMenu(title: label("語言", "Language", "语言", "Idioma"))
-    for (index, (code, name)) in languageOptions.enumerated() {
+    for (code, name) in languageOptions {
       let item = languages.addItem(
         withTitle: name, action: #selector(chooseLanguage(_:)), keyEquivalent: "")
-      item.tag = index
+      item.representedObject = code
       item.target = self
       item.state = code == uiLanguage ? .on : .off
     }
@@ -449,7 +454,7 @@ final class Desk: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
     for (index, title) in [
       label("工作總覽", "Overview", "工作概览", "Resumen"), label("等我處理", "Needs Attention", "待我处理", "Requiere atención"), label("任務看板", "Task Board", "任务看板", "Tablero"),
       label("歷史紀錄", "History", "历史记录", "Historial"), label("電腦管理", "Computers", "电脑管理", "Equipos"),
-      label("成果與附件", "Files & Results", "成果与附件", "Archivos y resultados"), label("排程", "Schedules", "计划", "Rutinas"),
+      label("成果與附件", "Files & Results", "成果与附件", "Archivos y resultados"), label("排程", "Schedules", "定时任务", "Rutinas"),
     ].enumerated() {
       let item = view.addItem(
         withTitle: title, action: #selector(navigate(_:)), keyEquivalent: String(index + 1))
@@ -503,7 +508,7 @@ final class Desk: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
     machines.tag = 4
     machines.target = self
     let schedules = menu.addItem(
-      withTitle: label("排程", "Schedules", "计划", "Rutinas"), action: #selector(navigate(_:)), keyEquivalent: "")
+      withTitle: label("排程", "Schedules", "定时任务", "Rutinas"), action: #selector(navigate(_:)), keyEquivalent: "")
     schedules.tag = 6
     schedules.target = self
     if filesAvailable {
@@ -547,6 +552,7 @@ final class Desk: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
           "zh-Hans": ("退出 MiceCrew", "新对话"), "es": ("Salir de MiceCrew", "Nuevo chat"),
         ]
         if let titles = expected[code], window.title == "MiceCrew",
+           uiDefaults.string(forKey: languageKey) == code,
            NSApp.mainMenu?.items.first?.submenu?.items.last?.title == titles.0,
            applicationDockMenu(NSApp)?.items.first?.title == titles.1 {
           testedLanguages.insert(code)
@@ -562,8 +568,7 @@ final class Desk: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
     NSApp.dockTile.badgeLabel = count == 0 ? nil : (count > 99 ? "99+" : String(count))
   }
   @objc private func chooseLanguage(_ sender: NSMenuItem) {
-    guard languageOptions.indices.contains(sender.tag) else { return }
-    let code = languageOptions[sender.tag].0
+    guard let code = sender.representedObject as? String, languages.contains(code) else { return }
     page.evaluateJavaScript("void changeLanguage('\(code)')")
   }
   @objc func navigate(_ sender: NSMenuItem) {
@@ -624,6 +629,18 @@ final class Desk: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
     loadingView?.removeFromSuperview()
     loadingView = nil
     if testing {
+      guard preferredLanguage(nil, preferences: ["fr", "es-MX", "en"]) == "es",
+            preferredLanguage("en", preferences: ["zh-CN"]) == "en",
+            preferredLanguage("zh-Hans", preferences: ["es"]) == "zh-Hans",
+            preferredLanguage("es", preferences: ["zh"]) == "es",
+            preferredLanguage(nil, preferences: ["fr"]) == "en",
+            ["zh", "zh-HK", "zh-MO", "zh-TW", "zh-Hant-CN"].allSatisfy({
+              preferredLanguage(nil, preferences: [$0]) == "zh-Hant"
+            }),
+            ["zh-CN", "zh-SG", "zh_MY", "zh-Hans", "zh_Hans_HK"].allSatisfy({
+              preferredLanguage("invalid", preferences: ["ja", $0, "en"]) == "zh-Hans"
+            })
+      else { fail("Initial language or saved preference failed"); return }
       guard verifyZoom() else { fail("Interface zoom checks failed"); return }
       // Exercise real page zoom during editing and attachment selection.
       // WebKit rounds the placeholder width differently at fractional scales.

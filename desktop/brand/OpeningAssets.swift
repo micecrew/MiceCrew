@@ -85,7 +85,7 @@ let words = [
   "peach": outline("Claude", bold, 47, -1.8),
   "mint": outline("Dot", bold, 47, -1.8),
   "zh-Hant": outline("一個人，也能開團。", "PingFangTC-Medium", 50, 2.6),
-  "zh-Hans": outline("一个人，也能组队。", "PingFangSC-Medium", 50, 2.6),
+  "zh-Hans": outline("一个人，也能开团。", "PingFangSC-Medium", 50, 2.6),
   "es": outline("Tú. Todo un equipo.", "HelveticaNeue-Medium", 50, -1),
   "en": outline("One person. A whole team.", "HelveticaNeue-Medium", 50, -1),
 ]

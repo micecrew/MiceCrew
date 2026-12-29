@@ -84,18 +84,15 @@ export function browserCopy(request) {
     .sort((a, b) => b.weight - a.weight);
   let lang = "en";
   for (const { tag } of choices) {
-    const [base, ...parts] = tag.split("-");
+    const [base, scriptOrRegion] = tag.split(/[-_]/);
     if (base === "es" || base === "en") {
       lang = base;
       break;
     }
     if (base === "zh") {
-      lang =
-        parts.includes("hant") ||
-        (!parts.includes("hans") &&
-          parts.some((v) => ["tw", "mo", "hk"].includes(v)))
-          ? "zh-Hant"
-          : "zh-Hans";
+      lang = ["hans", "cn", "sg", "my"].includes(scriptOrRegion)
+        ? "zh-Hans"
+        : "zh-Hant";
       break;
     }
   }

@@ -15,7 +15,11 @@ const source = scripts
 const ui = (tag, saved, native, platform = "Win32") => {
   const stub = {};
   const context = {
-    navigator: { language: tag, platform },
+    navigator: {
+      language: Array.isArray(tag) ? tag[0] : tag,
+      languages: Array.isArray(tag) ? tag : undefined,
+      platform,
+    },
     document: {
       title: "MiceCrew",
       documentElement: {},
@@ -33,6 +37,10 @@ const ui = (tag, saved, native, platform = "Win32") => {
   );
 };
 const inputs = [
+  ["zh", "zh-Hant"],
+  ["zh-MY", "zh-Hans"],
+  ["zh_MY", "zh-Hans"],
+  ["zh_Hant_SG", "zh-Hant"],
   ["zh-CN", "zh-Hans"],
   ["zh-SG", "zh-Hans"],
   ["zh-Hans-HK", "zh-Hans"],
@@ -63,6 +71,18 @@ test("browser and Worker agree on locale variants and respect saved or native UI
     );
     assert(html.includes('value="' + id + '"'));
   }
+  for (const [tags, expected] of [
+    [["ja-JP", "es-MX", "en"], "es"],
+    [["de", "zh-Hans-HK", "es"], "zh-Hans"],
+    [["de", "zh", "es"], "zh-Hant"],
+    [["fr", "en", "es"], "en"],
+    [["fr", "ja-JP"], "en"],
+  ]) {
+    assert.equal(ui(tags, "invalid").language, expected);
+    const headers = { "Accept-Language": tags.join(", ") };
+    assert.equal(browserCopy(new Request("https://example.org/", { headers })).lang, expected);
+  }
+  assert.equal(ui(["fr", "zh-Hant"], "es").language, "es");
   assert.equal(ui("es-MX", "zh-Hans").language, "zh-Hans");
   assert.equal(ui("zh-CN", "es", "zh-Hant").language, "zh-Hant");
   assert.equal(ui("zh-CN", "unknown").language, "zh-Hans");
@@ -118,7 +138,7 @@ test("Spanish and Simplified Chinese cover all UI labels, errors and placeholder
     );
     assert(u.tr("manualCopy").includes("Ctrl+C"));
     assert(u.tr("downloadMac").includes(lang === "es" ? "Descargar" : "下载"));
-    assert(u.tr("planNew").includes(lang === "es" ? "rutina" : "计划"));
+    assert(u.tr("planNew").includes(lang === "es" ? "rutina" : "定时任务"));
   }
 });
 
@@ -129,6 +149,8 @@ test("user text remains verbatim and generated prompts stay English in each lang
     const u = ui(lang);
     assert(u.tr("followUp", { name: unchanged }).includes(unchanged));
     assert.equal(u.localizeError(unchanged), unchanged);
+    assert.match(u.tr("firstDeploy"), /Codex/);
+    assert.doesNotMatch(u.tr("firstDeploy") + u.tr("accessHelp"), /setup\.command|Touch ID/);
     for (const name of ["deploymentPrompt", "scheduleReportExample"])
       assert.equal(u[name], en[name]);
     for (const text of [
@@ -158,6 +180,8 @@ test("schedule suggestions recognize all four languages without changing the own
     ["請每週整理", 10080],
     ["请每小时查看", 60],
     ["每隔 30 分钟检查", 30],
+    ["请每隔 30 分钟整理新闻", 30],
+    ["每周更新", 10080],
     ["Every 2 hours", 120],
     ["Por favor, cada semana revisa", 10080],
     ["Cada día a las 10", 1440],

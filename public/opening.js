@@ -944,7 +944,7 @@ function browserAssets(svg) {
       peach: line("Claude", 47, -1.8),
       mint: line("Dot", 47, -1.8),
       "zh-Hant": line("一個人，也能開團。", 50, 2.6, 500),
-      "zh-Hans": line("一个人，也能组队。", 50, 2.6, 500),
+      "zh-Hans": line("一个人，也能开团。", 50, 2.6, 500),
       en: line("One person. A whole team.", 50, -1, 500),
       es: line("Tú. Todo un equipo.", 50, -1, 500),
     },

@@ -488,7 +488,7 @@ test(
         const menu = (await clients.muse.rpc("tools/list")).tools;
         const { schedules, sync_guide } = await call("my_schedules", {});
         assert.deepEqual(schedules, []);
-        assert.equal(init.serverInfo.version, "0.20.2");
+        assert.equal(init.serverInfo.version, "0.20.5");
         assert.ok(init.instructions.startsWith(sync_guide + "\n"));
         assert.match(init.instructions, /Never bypass permissions/);
         assert.doesNotMatch(
