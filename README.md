@@ -22,7 +22,7 @@
 Paste this into Codex on your Mac or Windows PC. It includes the repository URL, so you can start without downloading the code first.
 
 ```text
-Help me deploy https://github.com/HuangChILun/MiceCrew
+Help me deploy https://github.com/micecrew/MiceCrew
 to my Cloudflare account, starting with text only.
 Use this repo if open, or clone it into a new folder.
 Follow AGENTS.md and docs/CODEX.md. Run local checks.

@@ -22,7 +22,7 @@
 在 Mac 或 Windows 电脑上打开 Codex，直接粘贴整段内容。里面已包含项目网址，无需提前下载代码。
 
 ```text
-Help me deploy https://github.com/HuangChILun/MiceCrew
+Help me deploy https://github.com/micecrew/MiceCrew
 to my Cloudflare account, starting with text only.
 Use this repo if open, or clone it into a new folder.
 Follow AGENTS.md and docs/CODEX.md. Run local checks.
