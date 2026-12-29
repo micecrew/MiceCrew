@@ -7,13 +7,19 @@ import { DatabaseSync } from "node:sqlite";
 import { launch } from "../local.mjs";
 
 function sandbox(t) {
-  const root = mkdtempSync(join(tmpdir(), "micecrew-test-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
-  return root;
+  const directory = mkdtempSync(join(tmpdir(), "micecrew-test-"));
+  const apps = new Set();
+  t.after(() => {
+    // Windows cannot remove drafts.sqlite while a test board still has it open.
+    for (const app of apps) app.close();
+    rmSync(directory, { recursive: true, force: true });
+  });
+  return { directory, apps };
 }
 
-async function connect(directory, opts) {
+async function connect({ directory, apps }, opts) {
   const app = await launch({ directory, ...opts });
+  apps.add(app);
   const [base, nonce] = app.address.split("#");
   const origin = new URL(base).origin;
   const { session } = await (
@@ -30,14 +36,19 @@ async function connect(directory, opts) {
     });
     return { status: res.status, ...(await res.json()) };
   };
-  return { call, close: app.close };
+  return {
+    call,
+    close() {
+      if (apps.delete(app)) app.close();
+    },
+  };
 }
 
 test("背景更新逾時與斷線可重試，拒絕授權則鎖定，不自動登入或重送", async (t) => {
   const actions = [],
     reads = [];
   let failToken = true;
-  const { call, close } = await connect(sandbox(t), {
+  const { call } = await connect(sandbox(t), {
     origin: "https://test.hub.workers.dev",
     getToken: async (action) => {
       actions.push(action);
@@ -69,7 +80,6 @@ test("背景更新逾時與斷線可重試，拒絕授權則鎖定，不自動�
       }
     },
   });
-  t.after(close);
   const read = () => call(null, "api");
   for (const status of [504, 503, 504, 429, 503, 200, 401])
     assert.equal((await read()).status, status);
@@ -82,8 +92,9 @@ test("背景更新逾時與斷線可重試，拒絕授權則鎖定，不自動�
 
 test("升級舊資料、變更分工與進度、避免重複歷程及刪除", async (t) => {
   const root = sandbox(t);
-  mkdirSync(join(root, "local-data"));
-  const db = new DatabaseSync(join(root, "local-data", "drafts.sqlite"));
+  const data = join(root.directory, "local-data");
+  mkdirSync(data);
+  const db = new DatabaseSync(join(data, "drafts.sqlite"));
   db.exec(`CREATE TABLE drafts(id TEXT PRIMARY KEY, agent TEXT, title TEXT, detail TEXT, updated INTEGER);
            INSERT INTO drafts VALUES ('old','grok','競品','',1234);`);
   db.close();
@@ -283,7 +294,6 @@ test("同平台多機可改名、轉派與封存，重開後任務和歷程仍�
     app.close();
   }
   const next = await connect(root);
-  t.after(next.close);
   const data = await next.call();
   assert.equal(data.machines.length, 7);
   const m = data.machines.find((m) => m.agent === dot);
@@ -321,7 +331,6 @@ test("舊雲端只能使用原有 ID，新機永不退回同平台預設收件�
       );
     },
   });
-  t.after(app.close);
   const { agent } = await app.call(machine("Grok 2", "grok"));
   const data = await app.call(null, "api");
   assert.equal(data.multiMachine, false);
@@ -373,7 +382,7 @@ test("v0.6 快照與逐台註冊、名稱同步、派工、通知、版本、封
     },
   ];
   let expired = false;
-  const { call, close } = await connect(sandbox(t), {
+  const { call } = await connect(sandbox(t), {
     origin: "https://test.hub.workers.dev",
     getToken: async () => "test",
     request: async (url, req) => {
@@ -407,7 +416,6 @@ test("v0.6 快照與逐台註冊、名稱同步、派工、通知、版本、封
       return Response.json({ ok: true });
     },
   });
-  t.after(close);
   const { agent } = await call(machine("Grok 02", "grok"));
   const snap = () => call(null, "api");
   const first = await snap();
