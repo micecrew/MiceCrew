@@ -6,9 +6,9 @@
 </p>
 
 <p align="center">
-  <strong><a href="#deploy-with-codex">Deploy with Codex</a></strong> ·
+  <strong><a href="#deployment">Deployment</a></strong> ·
   <a href="#quick-start">Try it locally</a> ·
-  <a href="docs/SELF_HOST.md">Manual setup</a>
+  <a href="#connect-an-assistant">Pair an assistant</a>
 </p>
 
 <p align="center"><strong>English</strong> · <a href="README.zh-Hant.md">繁體中文</a> · <a href="README.zh-Hans.md">简体中文</a> · <a href="README.es.md">Español</a></p>
@@ -30,23 +30,22 @@ Ask Muse to find Instagram Reels and Grok to collect questions on X. Have Duet t
 **Two accounts on the same service?** One Dot account is summarizing interviews while the other tests sign-in. Open **Needs attention** to answer questions from either account. *Sample data.*
 </details>
 
-## Deploy with Codex
+## Deployment
 
-Paste this into Codex on your Mac or Windows PC. It includes the repository URL, so you can start without downloading the code first.
+Follow the [deployment guide](docs/SELF_HOST.md) to run MiceCrew on your own Cloudflare account. If you use an AI assistant that can read the project and run commands on your computer, paste this message into its chat.
 
 ```text
-Help me deploy https://github.com/micecrew/MiceCrew
-to my Cloudflare account, starting with text only.
-Use this repo if open, or clone it into a new folder.
-Follow AGENTS.md and docs/CODEX.md. Run local checks.
-Show the plan and possible costs. Wait for my approval
-before making any cloud changes.
+Help me deploy https://github.com/micecrew/MiceCrew to Cloudflare.
+Use the existing MiceCrew folder or clone the repo into a new one.
+Follow AGENTS.md and docs/SELF_HOST.md. Run the local checks.
+Preview a text-only setup unless I ask for attachments.
+Explain possible costs and wait for my approval before cloud changes.
 Help me pair one assistant and verify a MICE-OK reply.
 ```
 
-You’ll need a Cloudflare account and an assistant that supports remote MCP and OAuth. Sign in yourself and approve pairing in the assistant’s app. Keep credentials and verification codes out of chat.
+For [file transfers](ATTACHMENTS.md), ask to include a private R2 bucket. You can also add it later.
 
-[What Codex does](docs/CODEX.md) · [Pair your first assistant](#connect-an-assistant)
+To receive tasks, an assistant needs remote MCP and OAuth support. Sign in and approve pairing yourself. Keep credentials and verification codes out of chat.
 
 ## Quick start
 
@@ -88,7 +87,7 @@ Each workspace has **one owner** and can pair multiple assistant accounts. The l
 
 ## Connect an assistant
 
-1. Start with [text-only deployment](docs/CODEX.md). Protect `/admin` with Cloudflare Access for your exact email. Add R2 later if you need files.
+1. Start with [text-only deployment](docs/SELF_HOST.md#preview-the-deployment). Protect `/admin` with Cloudflare Access for your exact email. Add R2 later if you need files.
 2. Sign in, open **Computers** and choose **Pair** next to the [first account](docs/PAIRING.md). Compare the codes on both screens before approving.
 3. Send a task asking for `MICE-OK`. Ask the assistant to check its inbox and verify the reply on the board before enabling notifications or schedules.
 

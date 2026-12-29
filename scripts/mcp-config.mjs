@@ -30,7 +30,7 @@ try {
   }
 } catch {
   console.error(
-    "No valid workspace configuration. Ask Codex to check the deployment using AGENTS.md.",
+    "No valid workspace configuration. Check the deployment using docs/SELF_HOST.md in the original project folder.",
   );
   process.exitCode = 1;
 }

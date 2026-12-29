@@ -132,7 +132,8 @@ for (const [name, mode] of files) {
   if (
     [
       "AGENTS.md",
-      "docs/CODEX.md",
+      "docs/SELF_HOST.md",
+      "ATTACHMENTS.md",
       "provision.mjs",
       "src/tools.mjs",
       "dispatch/server.mjs",
@@ -190,7 +191,8 @@ for (const file of [
   "src/browser-copy.mjs",
   "test/i18n.test.mjs",
   "AGENTS.md",
-  "docs/CODEX.md",
+  "docs/SELF_HOST.md",
+  "ATTACHMENTS.md",
   "provision.mjs",
   "wrangler.jsonc",
   "src/worker.mjs",

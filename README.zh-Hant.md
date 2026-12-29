@@ -6,9 +6,9 @@
 </p>
 
 <p align="center">
-  <strong><a href="#交給-codex-部署">交給 Codex 部署</a></strong> ·
+  <strong><a href="#部署說明">部署說明</a></strong> ·
   <a href="#快速開始">先在本機試用</a> ·
-  <a href="docs/SELF_HOST.zh-Hant.md">手動自架</a>
+  <a href="#連接第一台助理">配對助理</a>
 </p>
 
 <p align="center"><a href="README.md">English</a> · <strong>繁體中文</strong> · <a href="README.zh-Hans.md">简体中文</a> · <a href="README.es.md">Español</a></p>
@@ -30,27 +30,26 @@ https://github.com/user-attachments/assets/9cbf1f40-e0eb-45cf-a8e7-45611e14432d
 **同一個平台有兩個帳號？** 一個 Dot 帳號整理訪談，另一個測試登入。點「等我處理」，就能看到哪些問題需要你決定。*圖中為模擬資料。*
 </details>
 
-## 交給 Codex 部署
+## 部署說明
 
-在 Mac 或 Windows 電腦上開啟 Codex，直接貼上整段。裡面已附專案網址，不用先下載程式碼。
+照著[英文部署指南](docs/SELF_HOST.md)，就能把 MiceCrew 部署到自己的 Cloudflare 帳戶。也可以把下方文字貼給能讀取專案、在你電腦上執行指令的 AI 助理。
 
 ```text
-Help me deploy https://github.com/micecrew/MiceCrew
-to my Cloudflare account, starting with text only.
-Use this repo if open, or clone it into a new folder.
-Follow AGENTS.md and docs/CODEX.md. Run local checks.
-Show the plan and possible costs. Wait for my approval
-before making any cloud changes.
+Help me deploy https://github.com/micecrew/MiceCrew to Cloudflare.
+Use the existing MiceCrew folder or clone the repo into a new one.
+Follow AGENTS.md and docs/SELF_HOST.md. Run the local checks.
+Preview a text-only setup unless I ask for attachments.
+Explain possible costs and wait for my approval before cloud changes.
 Help me pair one assistant and verify a MICE-OK reply.
 ```
 
-你需要自己的 Cloudflare 帳戶，以及支援遠端 MCP 和 OAuth 的助理帳號。登入和確認配對要由你本人完成。請勿把密碼、權杖或驗證碼貼進對話。
+需要[傳送附件](ATTACHMENTS.md)時，請助理一併設定私人 R2 儲存桶。部署後也可以再加開。
 
-[Codex 會做哪些事](docs/CODEX.md) · [配對第一個助理](#連接第一台助理)
+接收任務的助理需支援遠端 MCP 和 OAuth。請親自登入並確認配對，勿把密碼、權杖或驗證碼貼進對話。
 
 ## 快速開始
 
-**想先試用？** 本機示範免登入。要把任務送給助理，請先[自架 Worker](docs/SELF_HOST.zh-Hant.md) 並配對帳號。
+**想先試用？** 本機示範免登入。要把任務送給助理，請先[自架 Worker](docs/SELF_HOST.md) 並配對帳號。
 
 安裝 [Node.js](https://nodejs.org/) **22.19 以上版本**，把原始碼解壓或複製到自己有寫入權限的私人資料夾。Windows 和 Mac 都能在專案根目錄執行同一行指令。
 
@@ -88,7 +87,7 @@ node local.mjs
 
 ## 連接第一台助理
 
-1. 先從[純文字派工](docs/CODEX.md)開始。用 Cloudflare Access 保護 `/admin`，只允許你本人的完整 Email。之後要用附件再加開 R2。
+1. 先從[純文字派工](docs/SELF_HOST.md#preview-the-deployment)開始。用 Cloudflare Access 保護 `/admin`，只允許你本人的完整 Email。之後要用附件再加開 R2。
 2. 登入後開啟「電腦管理」，在目標電腦旁按「配對」，照[配對指南](docs/PAIRING.md)核對兩邊的配對碼。
 3. 派一筆只需回覆 `MICE-OK` 的測試任務，請助理主動查收。在看板確認回報後，再設定自動通知或定時收件。
 

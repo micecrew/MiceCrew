@@ -38,7 +38,7 @@ function hasCloudflared() {
 const tty = process.stdin.isTTY && process.stdout.isTTY;
 const help = [
   "MiceCrew deployment stages. Running without a stage prints this help only.",
-  "For guided deployment, open this project in Codex and see docs/CODEX.md.",
+  "Follow docs/SELF_HOST.md yourself or ask an AI assistant to read it and AGENTS.md.",
   "node provision.mjs --plan          Local preview without logging in",
   "node provision.mjs --prepare       Create resources and stop before Access",
   "node provision.mjs --finish        Configure the prepared workspace",
@@ -89,7 +89,7 @@ let rl;
 async function ask(text) {
   if (!tty)
     throw Error(
-      "Interactive terminal required. For Codex use --prepare --yes then --finish --yes.",
+      "Interactive terminal required. See docs/SELF_HOST.md for automated setup.",
     );
   rl ??= createInterface({ input: process.stdin, output: process.stdout });
   return (await rl.question(text + " ")).trim();

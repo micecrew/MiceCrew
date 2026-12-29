@@ -6,9 +6,9 @@
 </p>
 
 <p align="center">
-  <strong><a href="#desplegar-con-codex">Desplegar con Codex</a></strong> ·
+  <strong><a href="#despliegue">Despliegue</a></strong> ·
   <a href="#inicio-rápido">Probar en local</a> ·
-  <a href="docs/SELF_HOST.md">Instalación manual</a>
+  <a href="#conectar-un-asistente">Vincular un asistente</a>
 </p>
 
 <p align="center"><a href="README.md">English</a> · <a href="README.zh-Hant.md">繁體中文</a> · <a href="README.zh-Hans.md">简体中文</a> · <strong>Español</strong></p>
@@ -30,23 +30,22 @@ Pide a Muse que busque reels en Instagram y a Grok que recopile preguntas en X. 
 **¿Tienes dos cuentas en el mismo servicio?** Pide a una que resuma las entrevistas y a otra que pruebe el inicio de sesión. Abre **Requiere atención** para responder a las preguntas de ambas. *Datos de ejemplo.*
 </details>
 
-## Desplegar con Codex
+## Despliegue
 
-Pega este mensaje en Codex desde tu Mac o equipo con Windows. Ya incluye la dirección del repositorio, así que no hace falta descargar el código antes.
+Sigue la [guía de despliegue en inglés](docs/SELF_HOST.md) para instalar MiceCrew en tu cuenta de Cloudflare. Si usas un asistente de IA que puede leer el proyecto y ejecutar comandos en tu equipo, envíale este mensaje.
 
 ```text
-Help me deploy https://github.com/micecrew/MiceCrew
-to my Cloudflare account, starting with text only.
-Use this repo if open, or clone it into a new folder.
-Follow AGENTS.md and docs/CODEX.md. Run local checks.
-Show the plan and possible costs. Wait for my approval
-before making any cloud changes.
+Help me deploy https://github.com/micecrew/MiceCrew to Cloudflare.
+Use the existing MiceCrew folder or clone the repo into a new one.
+Follow AGENTS.md and docs/SELF_HOST.md. Run the local checks.
+Preview a text-only setup unless I ask for attachments.
+Explain possible costs and wait for my approval before cloud changes.
 Help me pair one assistant and verify a MICE-OK reply.
 ```
 
-Necesitas una cuenta de Cloudflare y un asistente compatible con MCP remoto y OAuth. Inicia sesión y confirma la vinculación personalmente. No compartas contraseñas, tokens ni códigos de verificación en el chat.
+Para [transferir archivos](ATTACHMENTS.md), pide al asistente que configure un bucket privado de R2. También puedes añadirlo más adelante.
 
-[Qué hace Codex](docs/CODEX.md) · [Vincular tu primer asistente](#conectar-un-asistente)
+Para recibir tareas, el asistente debe admitir MCP remoto y OAuth. Inicia sesión y confirma la vinculación personalmente. No compartas contraseñas, tokens ni códigos de verificación en el chat.
 
 ## Inicio rápido
 
@@ -88,7 +87,7 @@ Cada espacio de trabajo tiene **un propietario** y admite varias cuentas de asis
 
 ## Conectar un asistente
 
-1. Empieza con [un despliegue solo de texto](docs/CODEX.md). Protege la ruta `/admin` con Cloudflare Access y permite el acceso únicamente a tu dirección de correo. Puedes añadir R2 más adelante.
+1. Empieza con [un despliegue solo de texto](docs/SELF_HOST.md#preview-the-deployment). Protege la ruta `/admin` con Cloudflare Access y permite el acceso únicamente a tu dirección de correo. Puedes añadir R2 más adelante.
 2. Inicia sesión, abre **Equipos** y pulsa **Vincular** junto a la [primera cuenta](docs/PAIRING.md). Compara los códigos en ambas pantallas antes de aceptar.
 3. Envía una tarea que solo requiera responder `MICE-OK`. Pide al asistente que consulte su bandeja. Comprueba que la respuesta aparece en el tablero antes de configurar avisos o rutinas.
 

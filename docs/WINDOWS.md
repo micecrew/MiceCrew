@@ -53,4 +53,4 @@ Windows 11 預覽版使用預設瀏覽器，工作台和 SQLite 資料庫都在�
 
 瀏覽器沒有自動開啟時，先停止原程序，再於私人終端機執行 `node local.mjs --print-url`。在同一台電腦上於 60 秒內開啟完整網址。連結只能用一次，請勿貼到聊天、截圖或問題回報。若 Windows 提示安全限制，先確認來源與裝置政策，保留系統保護設定。
 
-要真的派工，請看[個人自架指南](SELF_HOST.zh-Hant.md)。使用 PowerShell 時，若 npm 遇到指令碼限制，可以用 `npm.cmd`。管理端 MCP 的附件目錄需放在私人 NTFS 資料夾，避免共用寫入權限、連結或 Windows 保留檔名。回報問題時請提供 Windows、瀏覽器、Node.js 版本及出錯步驟，隱去帳號、網址和私人內容。
+要開始派工，請看[部署指南（英文）](SELF_HOST.md)。使用 PowerShell 時，若 npm 遇到指令碼限制，可以用 `npm.cmd`。管理端 MCP 的附件目錄需放在私人 NTFS 資料夾，避免共用寫入權限、連結或 Windows 保留檔名。回報問題時請提供 Windows、瀏覽器、Node.js 版本及出錯步驟，隱去帳號、網址和私人內容。

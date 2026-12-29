@@ -6,6 +6,7 @@
 - Start with the first supported language in the system or browser preferences. A saved choice takes priority. The Mac app, browser workspace and pairing pages use consistent Chinese script and region rules.
 - Refresh Simplified Chinese labels, the opening animation and schedule reports. Generated assistant instructions stay in English.
 - Update the four README screenshots and the Windows and Mac instructions for the new menu.
+- Use one English [deployment guide](docs/SELF_HOST.md) for manual and AI-assisted setup. Document [attachment limits and transfers](ATTACHMENTS.md) in English.
 
 ## 0.20.2 · Workspace update
 
@@ -21,7 +22,7 @@
 - Open the local board in a browser on Windows 11 (preview) and macOS with `node local.mjs`. Use `start.cmd` on Windows or `start.command` on Mac. The native Mac app remains optional.
 - Add Windows keyboard shortcuts, file name and permission checks, and a Windows CI job.
 - Package the local workspace, local owner MCP, Worker, all four D1 migrations, scheduled dispatch and optional file transfers together as MiceCrew.
-- Guide deployment through Codex with a local preview, explicit stages and in-place upgrades.
+- Support guided deployment with a local preview, explicit stages and in-place upgrades.
 - Use English for agent instructions and MCP tools in all interface languages.
 - Start with text only, then add private R2 storage to the same workspace. Verify an owner session and schema without reading tasks.
 - Include English, Traditional Chinese, Simplified Chinese and Spanish interfaces and READMEs. Switch languages from the sidebar without changing tasks or English agent instructions. Add localized Mac menus, pairing pages, demo screenshots and translation tests.

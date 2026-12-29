@@ -676,9 +676,9 @@ const simplifiedChinese = {
       "这台 Mac 只显示自己保存的任务。云端助手目前无法读取这些内容。",
     enableCloud: "启用云端分配",
     firstDeploy:
-      "用 Codex 打开 MiceCrew 项目文件夹，告诉它你想如何部署。完成后重新打开工作台并登录，再逐个配对助手。",
+      "按照 MiceCrew 项目中的 docs/SELF_HOST.md 部署，或把下面这段话发给能在项目文件夹中运行命令的 AI 助手。完成后重新打开工作台，登录并配对助手。",
     resumeCloud:
-      "请先尝试重新登录。需要协助时，请 Codex 在原文件夹检查现有连接。",
+      "请先尝试重新登录。如果仍然无法连接，请回到原项目文件夹，按照 docs/SELF_HOST.md 检查现有部署。",
     accessSetup: "部署时的登录设置",
     accessHelp:
       "仅允许本人指定的单一 Email。若已设置 Passkey，可选择它作为登录方式。",

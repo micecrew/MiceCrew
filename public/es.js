@@ -739,9 +739,9 @@ const spanish = {
       "Solo se muestran las tareas guardadas en este equipo. Los asistentes en la nube no pueden leerlas.",
     enableCloud: "Activar asignaciones en la nube",
     firstDeploy:
-      "Abre la carpeta de MiceCrew en Codex y explica qué quieres desplegar. Cuando esté listo, vuelve a abrir el espacio, inicia sesión y vincula cada asistente.",
+      "Sigue la guía docs/SELF_HOST.md de MiceCrew o envía el mensaje de abajo a un asistente de IA que pueda ejecutar comandos en la carpeta del proyecto. Después, vuelve a abrir el espacio, inicia sesión y vincula tus asistentes.",
     resumeCloud:
-      "Intenta iniciar sesión de nuevo. Si hace falta, pide a Codex que revise la instalación actual en la misma carpeta.",
+      "Intenta iniciar sesión de nuevo. Si el problema persiste, sigue los pasos de recuperación de docs/SELF_HOST.md en la carpeta original del proyecto.",
     accessSetup: "Ajustes de acceso",
     accessHelp:
       "Permite el acceso solo a tu correo electrónico. Si tienes una clave de acceso, puedes usarla para iniciar sesión.",

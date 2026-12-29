@@ -6,9 +6,9 @@
 </p>
 
 <p align="center">
-  <strong><a href="#用-codex-部署">用 Codex 部署</a></strong> ·
+  <strong><a href="#部署说明">部署说明</a></strong> ·
   <a href="#快速开始">先在本地试用</a> ·
-  <a href="docs/SELF_HOST.md">手动部署</a>
+  <a href="#连接第一个助手">配对助手</a>
 </p>
 
 <p align="center"><a href="README.md">English</a> · <a href="README.zh-Hant.md">繁體中文</a> · <strong>简体中文</strong> · <a href="README.es.md">Español</a></p>
@@ -30,23 +30,22 @@ https://github.com/user-attachments/assets/9cbf1f40-e0eb-45cf-a8e7-45611e14432d
 **同一个平台有两个账号？** 让一个整理访谈，另一个测试登录。打开“待我处理”，就能集中查看需要你决定的问题。*图中为模拟数据。*
 </details>
 
-## 用 Codex 部署
+## 部署说明
 
-在 Mac 或 Windows 电脑上打开 Codex，直接粘贴整段内容。里面已包含项目网址，无需提前下载代码。
+按照[英文部署指南](docs/SELF_HOST.md)，就能把 MiceCrew 部署到自己的 Cloudflare 账号。也可以把下面这段话发给能读取项目并在你电脑上运行命令的 AI 助手。
 
 ```text
-Help me deploy https://github.com/micecrew/MiceCrew
-to my Cloudflare account, starting with text only.
-Use this repo if open, or clone it into a new folder.
-Follow AGENTS.md and docs/CODEX.md. Run local checks.
-Show the plan and possible costs. Wait for my approval
-before making any cloud changes.
+Help me deploy https://github.com/micecrew/MiceCrew to Cloudflare.
+Use the existing MiceCrew folder or clone the repo into a new one.
+Follow AGENTS.md and docs/SELF_HOST.md. Run the local checks.
+Preview a text-only setup unless I ask for attachments.
+Explain possible costs and wait for my approval before cloud changes.
 Help me pair one assistant and verify a MICE-OK reply.
 ```
 
-你需要自己的 Cloudflare 账号，以及支持远程 MCP 和 OAuth 的助手账号。请亲自登录并确认配对。请勿将密码、令牌或验证码粘贴到对话中。
+需要[传送附件](ATTACHMENTS.md)时，请助手一并配置私有 R2 存储桶。也可以在部署后再启用。
 
-[了解 Codex 的部署步骤](docs/CODEX.md) · [配对第一个助手](#连接第一个助手)
+接收任务的助手需要支持远程 MCP 和 OAuth。请亲自登录并确认配对，切勿将密码、令牌或验证码粘贴到对话中。
 
 ## 快速开始
 
@@ -88,7 +87,7 @@ node local.mjs
 
 ## 连接第一个助手
 
-1. 先从[纯文本部署](docs/CODEX.md)开始。用 Cloudflare Access 保护 `/admin`，仅允许你本人的完整邮箱地址访问。需要附件时再启用 R2。
+1. 先从[纯文本部署](docs/SELF_HOST.md#preview-the-deployment)开始。用 Cloudflare Access 保护 `/admin`，仅允许你本人的完整邮箱地址访问。需要附件时再启用 R2。
 2. 登录后打开“电脑管理”，点击目标电脑旁的“配对”，按照[配对指南](docs/PAIRING.md)核对两边的配对码。
 3. 发送一个只需回复 `MICE-OK` 的测试任务，请助手主动查收。在看板上确认回复后，再配置自动通知或定时查收。
 

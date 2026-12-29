@@ -1,10 +1,14 @@
 # Self-host MiceCrew
 
-[Traditional Chinese](SELF_HOST.zh-Hant.md) · [Codex](CODEX.md) · [Pairing](PAIRING.md) · [Security](../SECURITY.md)
+[Project overview](../README.md) · [Attachments](../ATTACHMENTS.md) · [Pairing](PAIRING.md) · [Security](../SECURITY.md)
+
+Use this guide yourself or give it to an AI assistant that can read the project and run commands on your computer. For guided setup, ask it to follow [AGENTS.md](../AGENTS.md), preview the deployment and wait for your approval before changing anything in Cloudflare. You handle sign-in and approve pairing yourself.
+
+Run commands from the folder containing `local.mjs`. If setup stopped partway through, return to the same folder and check the existing installation before resuming.
 
 ## Before you start
 
-One workspace has one owner. Use a fresh folder and a Cloudflare account you control. The deployment helper targets a personal [workers.dev](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/) endpoint. It does not set up custom domains, team accounts, a model runtime, or a public hosting service.
+One workspace has one owner. For a new installation, use a fresh folder and a Cloudflare account you control. The deployment helper targets a personal [workers.dev](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/) endpoint. It does not set up custom domains, team accounts, a model runtime, or a public hosting service.
 
 - **Local tools** · Install Node.js 22.19+ with npm. Check [Wrangler system requirements](https://developers.cloudflare.com/workers/wrangler/install-and-update/) and use a private, writable project folder.
 - **Windows 11** · Follow the [Windows guide](WINDOWS.md). Install [cloudflared](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/) as `cloudflared.exe` in a trusted directory on PATH. Reopen the terminal and verify `where.exe cloudflared`. Use `npm.cmd` in place of `npm` if PowerShell blocks scripts.
@@ -12,11 +16,19 @@ One workspace has one owner. Use a fresh folder and a Cloudflare account you con
 - **Cloudflare** · Enable workers.dev, D1 and Zero Trust with a trusted login method. Make sure you can deploy Workers, set secrets and create a self-hosted Access application. To send or receive files, first enable R2 in your own account. Text-only works without it.
 - **Cost** · Review [Workers](https://developers.cloudflare.com/workers/platform/pricing/), [D1](https://developers.cloudflare.com/d1/platform/pricing/) and [R2](https://developers.cloudflare.com/r2/pricing/) usage. Schedules and cleanup run in the cloud. A new deployment can incur charges even while your computer is off. The deployment helper does not buy a plan.
 
-## Start with Codex
+## Preview the deployment
 
-Open the unpacked MiceCrew folder in Codex and [describe your goal](CODEX.md). The project includes [instructions for Codex](../AGENTS.md). The following steps are also available for manual operation. Running `node provision.mjs` alone only displays help.
+Start with text dispatch and schedules. This preview runs locally without installing dependencies, signing in or changing cloud resources.
 
-1. Preview the workspace with `node provision.mjs --plan --text-only`. This local check requires no login or dependencies. Choose the target account and decide whether to include files. Run `npm run bootstrap` and `npm test`. Complete `node node_modules/wrangler/bin/wrangler.js login` privately if needed.
+```sh
+node provision.mjs --plan --text-only
+```
+
+For a new workspace with [attachments](../ATTACHMENTS.md), use `node provision.mjs --plan` to include a private R2 bucket in the preview. To add files to an existing workspace, follow the [upgrade instructions](#keeping-the-same-workspace). Running `node provision.mjs` alone displays help.
+
+## Deploy and verify
+
+1. Review the preview, target account and possible costs. Run `npm run bootstrap` and `npm test`. Complete `node node_modules/wrangler/bin/wrangler.js login` privately if needed.
 2. After approving the resources, prepare a text workspace with `node provision.mjs --prepare --text-only`. Omit `--text-only` to be prompted about attachments. Check the account suffix and type `DEPLOY` to confirm. The helper creates a D1 database, optionally creates a private R2 bucket, applies [migrations](https://developers.cloudflare.com/workers/wrangler/commands/d1/) and deploys a Worker with a two-minute cron. The Worker denies requests until configured. At `NEEDS_ACCESS`, keep the printed hostname private and continue below.
 3. In Zero Trust → Access → Applications, add a [Self-hosted application](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/) with the printed Worker hostname and **path `admin`**. Match `/admin` itself. Avoid `admin/*` or a site-wide application. [Path matching](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/app-paths/) matters because OAuth, `/mcp`, discovery and `/transfer/` need their own authentication flows.
 4. Select a trusted identity provider and a single **Allow → Include → Emails** policy limited to your exact email. Check for overlapping applications or policies. Avoid domain-wide access, Everyone and Bypass. Save the application. Run `node provision.mjs --finish` in your own terminal, confirm the target, then enter your email, the Zero Trust team URL like `https://your-team.cloudflareaccess.com` and the application's **Application Audience (AUD) Tag**. Use the application audience, not an account or team ID.
@@ -28,9 +40,11 @@ node provision.mjs --verify
 node provision.mjs --verify-owner
 ```
 
-## Staged setup for an operator or Codex
+After verification, you can optionally [connect a trusted local MCP client](../dispatch/README.md) to manage the workspace. Deployment itself requires no MCP client registration.
 
-Run `npm run bootstrap` to install both lockfiles and `npm test` to exercise the local Worker first. If needed, run `node node_modules/wrangler/bin/wrangler.js login` in a private terminal and finish the browser login yourself. For multiple accounts, specify `MICECREW_ACCOUNT_ID` locally. An existing installation is bound to its account.
+## Automating setup
+
+To automate the steps above, first complete the local preview, tests and login. Use `--yes` only after the owner has approved that stage, its resources and any potential charges. For multiple accounts, specify `MICECREW_ACCOUNT_ID` locally. An existing installation is bound to its account.
 
 ```sh
 node provision.mjs --prepare --yes --text-only

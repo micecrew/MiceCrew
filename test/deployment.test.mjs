@@ -160,6 +160,8 @@ test("a bare deployment helper only shows help and flags cannot trigger an impli
     encoding: "utf8",
   });
   assert.match(text, /prints this help only/);
+  assert.match(text, /docs\/SELF_HOST\.md/);
+  assert.doesNotMatch(text, /codex/i);
   assert.equal(options([]).mode, "help");
   for (const flags of [
     ["--yes"],

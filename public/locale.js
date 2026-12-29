@@ -1168,12 +1168,12 @@ const messages = {
   ],
   enableCloud: ["啟用雲端派工", "Enable cloud assignments"],
   firstDeploy: [
-    `用 Codex 開啟 ${productName} 專案資料夾，告訴它你想怎麼部署。完成後重開工作台並登入，再逐一配對助理。`,
-    `Open the ${productName} project folder in Codex and describe your deployment needs. When ready, reopen the workspace, sign in and pair each assistant.`,
+    `依照 ${productName} 專案內的 docs/SELF_HOST.md 部署，或把下方文字貼給能在專案資料夾執行指令的 AI 助理。完成後重開工作台、登入並配對助理。`,
+    `Follow docs/SELF_HOST.md in the ${productName} folder, or send the message below to an AI assistant that can run commands there. Then reopen the workspace, sign in and pair your assistants.`,
   ],
   resumeCloud: [
-    "請先嘗試重新登入。需要協助時，請 Codex 在原資料夾檢查現有連線。",
-    "Try signing in again. If needed, ask Codex to check your existing workspace in the same folder.",
+    "請先試著重新登入。若仍無法連線，回到原專案資料夾，依照 docs/SELF_HOST.md 檢查現有的部署設定。",
+    "Try signing in again. If that fails, use the recovery steps in docs/SELF_HOST.md from the original project folder.",
   ],
   accessSetup: ["部署時的登入設定", "Sign-in settings"],
   accessHelp: [
@@ -1321,7 +1321,7 @@ const messages = {
 };
 // Agent prompts stay in English regardless of the interface language.
 const deploymentPrompt =
-  "Help me deploy MiceCrew to my Cloudflare account. Start with a local check and show me the plan before making any cloud changes.";
+  "Help me deploy MiceCrew from this folder. Follow AGENTS.md and docs/SELF_HOST.md. Preview a text-only setup and explain possible costs. Wait for my approval before changing anything in Cloudflare.";
 const scheduleReportExample =
   "Schedule report | active | Daily 09:00 | Asia/Taipei | 2027-01-01T09:00:00+08:00";
 // Assistant instructions are independent of the display language. Only the

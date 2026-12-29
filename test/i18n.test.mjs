@@ -149,8 +149,16 @@ test("user text remains verbatim and generated prompts stay English in each lang
     const u = ui(lang);
     assert(u.tr("followUp", { name: unchanged }).includes(unchanged));
     assert.equal(u.localizeError(unchanged), unchanged);
-    assert.match(u.tr("firstDeploy"), /Codex/);
-    assert.doesNotMatch(u.tr("firstDeploy") + u.tr("accessHelp"), /setup\.command|Touch ID/);
+    for (const text of [
+      u.tr("firstDeploy"),
+      u.tr("resumeCloud"),
+      u.deploymentPrompt,
+    ]) {
+      assert.match(text, /docs\/SELF_HOST\.md/);
+      assert.doesNotMatch(text, /Codex|setup\.command|Touch ID/i);
+    }
+    assert.match(u.deploymentPrompt, /AGENTS\.md/);
+    assert.doesNotMatch(u.tr("accessHelp"), /setup\.command|Touch ID/);
     for (const name of ["deploymentPrompt", "scheduleReportExample"])
       assert.equal(u[name], en[name]);
     for (const text of [
