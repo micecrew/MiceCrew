@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import {
   mkdtempSync,
   readFileSync,
@@ -37,9 +38,44 @@ const makeState = () => ({
   history: [],
   requests: [{ id: "test-pair-private" }],
 });
-async function fixture(t, backend) {
+// A runner's TEMP can allow other accounts to write. Create a new private
+// directory for attachment tests without changing the parent or the MCP checks.
+function privateWindowsDirectory(temp) {
+  const path = join(temp, "private");
+  const script = [
+    "$ErrorActionPreference = 'Stop'",
+    "$user = [Security.Principal.WindowsIdentity]::GetCurrent().User",
+    "$acl = [Security.AccessControl.DirectorySecurity]::new()",
+    "$acl.SetOwner($user)",
+    "$acl.SetAccessRuleProtection($true, $false)",
+    "$acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($user, 'FullControl', 'ContainerInherit, ObjectInherit', 'None', 'Allow'))",
+    "[void][IO.Directory]::CreateDirectory($env:MICECREW_TEST_DIR, $acl)",
+  ].join("\n");
+  execFileSync(
+    join(
+      process.env.SystemRoot,
+      "System32",
+      "WindowsPowerShell",
+      "v1.0",
+      "powershell.exe",
+    ),
+    ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script],
+    {
+      env: { ...process.env, MICECREW_TEST_DIR: path },
+      windowsHide: true,
+      timeout: 12000,
+    },
+  );
+  return path;
+}
+
+async function fixture(t, { backend, attachments = false } = {}) {
   // Windows TEMP can contain an 8.3 alias. Match fs.promises.realpath in transport.
-  const root = realpathSync.native(mkdtempSync(join(tmpdir(), "local-desk-")));
+  const temp = realpathSync.native(mkdtempSync(join(tmpdir(), "local-desk-")));
+  const root =
+    attachments && process.platform === "win32"
+      ? privateWindowsDirectory(temp)
+      : temp;
   const s = makeState(),
     assignments = [];
   const api = backend ?? {
@@ -63,7 +99,7 @@ async function fixture(t, backend) {
   t.after(async () => {
     await client.close();
     await server.close();
-    rmSync(root, { recursive: true, force: true });
+    rmSync(temp, { recursive: true, force: true });
   });
   const invoke = async (name, args = {}, fail = false) => {
     const x = await client.callTool({ name, arguments: args });
@@ -165,7 +201,9 @@ test("回覆與撤回嚴格檢查版本，等候回傳新狀態", async (t) => {
 });
 
 test("傳送指定文字和一般檔案，拒絕跨目錄、符號連結與硬連結，失敗釋放暫存", async (t) => {
-  const { api, invoke, root, assignments } = await fixture(t);
+  const { api, invoke, root, assignments } = await fixture(t, {
+    attachments: true,
+  });
   const { path } = await invoke("list_outbox");
   const outside = join(root, "private.txt");
   writeFileSync(outside, "never");
@@ -214,7 +252,7 @@ test("傳送指定文字和一般檔案，拒絕跨目錄、符號連結與硬�
 });
 
 test("只下載指定成果、損毀不確認、磁碟複核後才回執", async (t) => {
-  const { invoke, s, api } = await fixture(t);
+  const { invoke, s, api } = await fixture(t, { attachments: true });
   const { task_id } = await invoke("assign_task", job());
   const file_id = randomUUID(),
     bytes = Buffer.from("OK");
@@ -273,7 +311,7 @@ test("Access 失效拒絕轉址、原始錯誤與機密不回傳", async (t) => 
       throw Error("top-secret");
     },
   );
-  const { invoke } = await fixture(t, api);
+  const { invoke } = await fixture(t, { backend: api });
   assert.match(await invoke("list_machines", {}, true), /Sign in/);
   assert(!(await invoke("list_machines", {}, true)).includes("top-secret"));
   assert.throws(() => cloud("https://example.invalid"));
@@ -305,7 +343,7 @@ test("排程 MCP 的版本、時間、回報授權與歷程分頁", async (t) =>
       next_before: 1000,
     }),
   };
-  const { invoke } = await fixture(t, api);
+  const { invoke } = await fixture(t, { backend: api });
   const b = {
     agent: "dot",
     request_id: randomUUID(),
