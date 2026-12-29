@@ -4,6 +4,7 @@ permissions:
   contents: read
 jobs:
   test:
+    name: test (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
@@ -18,7 +19,11 @@ jobs:
         with:
           node-version: '22.23.4'
           package-manager-cache: false
-      - run: npm run check:release
-      - run: npm run test:local
-      - run: npm run bootstrap
-      - run: npm test
+      - name: Check release contents
+        run: npm run check:release
+      - name: Run local tests
+        run: npm run test:local
+      - name: Install locked dependencies
+        run: npm run bootstrap
+      - name: Run full test suite
+        run: npm test

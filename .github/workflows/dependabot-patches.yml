@@ -1,0 +1,38 @@
+name: Merge low-risk Dependabot patches
+
+on:
+  workflow_run:
+    workflows: ["Local checks"]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  merge:
+    if: >-
+      github.repository == 'micecrew/MiceCrew' &&
+      github.event.repository.private == false &&
+      vars.MICECREW_PATCH_AUTOMERGE == 'enabled' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.actor.login == 'dependabot[bot]' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      startsWith(github.event.workflow_run.head_branch, 'dependabot/npm_and_yarn/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: read
+    steps:
+      # workflow_run uses the default branch. Never run PR code or restore its artifacts.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Check the tested commit and merge only an eligible patch
+        run: node .github/scripts/dependabot-patch.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MICECREW_PATCH_AUTOMERGE: ${{ vars.MICECREW_PATCH_AUTOMERGE }}
