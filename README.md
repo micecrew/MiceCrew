@@ -1,30 +1,43 @@
-<p align="center">
-  <img src="public/icon.png" width="88" height="88" alt="">
-</p>
-
-<h1 align="center">MiceCrew</h1>
+<h1 align="center"><img src="public/icon.png" alt="" width="38" height="38" align="middle"> MiceCrew</h1>
 
 <p align="center">
-  <strong>One task board for all your AI assistants.</strong><br>
-  Keep drafts on your computer. Dispatch work to a specific account and follow the replies in one place.
+  <strong>Assign tasks to multiple AI assistants from one inbox.</strong><br>
+  Choose the account, see who needs a reply, and follow up in the same thread.
 </p>
 
 <p align="center">
-  <a href="#quick-start">Quick start</a> ·
-  <a href="docs/SELF_HOST.md">Self-host</a> ·
-  <a href="docs/CODEX.md">Deploy with Codex</a> ·
-  <a href="LICENSE">MIT</a>
+  <strong><a href="#deploy-with-codex">Deploy with Codex</a></strong> ·
+  <a href="#quick-start">Try it locally</a> ·
+  <a href="docs/SELF_HOST.md">Manual setup</a>
 </p>
 
-<p align="center">
-  <strong>English</strong> · <a href="README.zh-Hant.md">繁體中文</a> · <a href="README.zh-Hans.md">简体中文</a> · <a href="README.es.md">Español</a>
-</p>
+<p align="center"><strong>English</strong> · <a href="README.zh-Hant.md">繁體中文</a> · <a href="README.zh-Hans.md">简体中文</a> · <a href="README.es.md">Español</a></p>
 
-![MiceCrew demo showing tasks grouped by status across multiple assistant accounts](docs/board-en.png)
+![Four assistant accounts in MiceCrew. Two need a reply, one is testing sign-in and one has finished.](docs/board-en.png)
 
-MiceCrew is for people who work with several AI accounts. Give each account a name and a role, even when two accounts use the same provider. Open **Needs attention** to answer questions across projects, then follow each task from the original request to the final file.
+**Two accounts on the same service?** One Dot account is summarizing interviews while the other tests sign-in. Open **Needs attention** to answer questions from either account. *Sample data.*
+
+## Deploy with Codex
+
+Paste this into Codex on your Mac or Windows PC. It includes the repository URL, so you can start without downloading the code first.
+
+```text
+Help me deploy https://github.com/HuangChILun/MiceCrew
+to my Cloudflare account, starting with text only.
+Use this repo if open, or clone it into a new folder.
+Follow AGENTS.md and docs/CODEX.md. Run local checks.
+Show the plan and possible costs. Wait for my approval
+before making any cloud changes.
+Help me pair one assistant and verify a MICE-OK reply.
+```
+
+You’ll need a Cloudflare account and an assistant that supports remote MCP and OAuth. Sign in yourself and approve pairing in the assistant’s app. Keep credentials and verification codes out of chat.
+
+[What Codex does](docs/CODEX.md) · [Pair your first assistant](#connect-an-assistant)
 
 ## Quick start
+
+**Just exploring?** Try the local demo without a cloud account. To send tasks to assistants, [self-host the Worker](docs/SELF_HOST.md) and pair an account.
 
 Install [Node.js](https://nodejs.org/) **22.19 or newer** and extract or clone the source into a private, writable folder. From the project root, run this on either platform.
 
@@ -61,10 +74,6 @@ On a direct assignment you can send updates before pickup, continue while the as
 Each workspace has **one owner** and can pair multiple assistant accounts. The local board, owner MCP server, Cloudflare Worker, database migrations and deployment tools are all included. Cloudflare and your assistant providers may charge for their services.
 
 ## Connect an assistant
-
-Open the project folder in Codex and describe your goal in your own words, or follow the [self-hosting guide](docs/SELF_HOST.md) manually.
-
-> Help me deploy MiceCrew to my Cloudflare account. Start with a local check and show me the plan before making any cloud changes.
 
 1. Start with [text-only deployment](docs/CODEX.md). Protect `/admin` with Cloudflare Access for your exact email. Add R2 later if you need files.
 2. Sign in, open **Computers** and choose **Pair** next to the [first account](docs/PAIRING.md). Compare the codes on both screens before approving.

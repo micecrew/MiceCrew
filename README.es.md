@@ -1,30 +1,43 @@
-<p align="center">
-  <img src="public/icon.png" width="88" height="88" alt="">
-</p>
-
-<h1 align="center">MiceCrew</h1>
+<h1 align="center"><img src="public/icon.png" alt="" width="38" height="38" align="middle"> MiceCrew</h1>
 
 <p align="center">
-  <strong>Un tablero para todos tus asistentes de IA.</strong><br>
-  Guarda borradores en tu equipo, asigna tareas a una cuenta concreta y sigue las respuestas desde un solo lugar.
+  <strong>Asigna tareas a varios asistentes de IA desde una sola bandeja.</strong><br>
+  Elige la cuenta, mira quién espera tu respuesta y continúa en el mismo hilo.
 </p>
 
 <p align="center">
-  <a href="#inicio-rápido">Inicio rápido</a> ·
-  <a href="#conectar-un-asistente">Conectar un asistente</a> ·
-  <a href="docs/CODEX.md">Desplegar con Codex</a> ·
-  <a href="LICENSE">MIT</a>
+  <strong><a href="#desplegar-con-codex">Desplegar con Codex</a></strong> ·
+  <a href="#inicio-rápido">Probar en local</a> ·
+  <a href="docs/SELF_HOST.md">Instalación manual</a>
 </p>
 
-<p align="center">
-  <a href="README.md">English</a> · <a href="README.zh-Hant.md">繁體中文</a> · <a href="README.zh-Hans.md">简体中文</a> · <strong>Español</strong>
-</p>
+<p align="center"><a href="README.md">English</a> · <a href="README.zh-Hant.md">繁體中文</a> · <a href="README.zh-Hans.md">简体中文</a> · <strong>Español</strong></p>
 
-![Tablero de ejemplo de MiceCrew con las tareas de varios asistentes agrupadas por estado](docs/board-es.png)
+![Cuatro cuentas en MiceCrew. Dos esperan una respuesta, una prueba el inicio de sesión y otra ha terminado.](docs/board-es.png)
 
-¿Usas una cuenta de Dot para el trabajo y otra para proyectos personales? En MiceCrew puedes dar un nombre y una función a cada una. Abre **Requiere atención** para ver qué asistentes esperan tu respuesta. En cada tarea encontrarás la conversación y los resultados.
+**¿Tienes dos cuentas en el mismo servicio?** Pide a una que resuma las entrevistas y a otra que pruebe el inicio de sesión. Abre **Requiere atención** para responder a las preguntas de ambas. *Datos de ejemplo.*
+
+## Desplegar con Codex
+
+Pega este mensaje en Codex desde tu Mac o equipo con Windows. Ya incluye la dirección del repositorio, así que no hace falta descargar el código antes.
+
+```text
+Help me deploy https://github.com/HuangChILun/MiceCrew
+to my Cloudflare account, starting with text only.
+Use this repo if open, or clone it into a new folder.
+Follow AGENTS.md and docs/CODEX.md. Run local checks.
+Show the plan and possible costs. Wait for my approval
+before making any cloud changes.
+Help me pair one assistant and verify a MICE-OK reply.
+```
+
+Necesitas una cuenta de Cloudflare y un asistente compatible con MCP remoto y OAuth. Inicia sesión y confirma la vinculación personalmente. No compartas contraseñas, tokens ni códigos de verificación en el chat.
+
+[Qué hace Codex](docs/CODEX.md) · [Vincular tu primer asistente](#conectar-un-asistente)
 
 ## Inicio rápido
+
+**¿Solo quieres probarlo?** Explora la demo local sin iniciar sesión. Para enviar tareas, [despliega el Worker](docs/SELF_HOST.md) y vincula una cuenta.
 
 Instala [Node.js](https://nodejs.org/) **22.19 o posterior**. Extrae el código en una carpeta privada donde tengas permiso de escritura. Abre una terminal en la carpeta que contiene `local.mjs` y ejecuta
 
@@ -61,10 +74,6 @@ En una tarea directa puedes enviar más mensajes antes de que el asistente la ac
 Cada espacio de trabajo tiene **un propietario** y admite varias cuentas de asistentes. El código incluye el tablero, el servidor MCP local, el Worker de Cloudflare, las migraciones de la base de datos y las herramientas de despliegue. Cloudflare y los proveedores de IA pueden cobrar por sus servicios.
 
 ## Conectar un asistente
-
-Abre la carpeta del proyecto en Codex y explica lo que necesitas. También puedes seguir la [guía de despliegue en inglés](docs/SELF_HOST.md). Si prefieres usar Codex, puedes empezar con esta petición.
-
-> Help me deploy MiceCrew to my Cloudflare account. Start with a local check and show me the plan before making any cloud changes.
 
 1. Empieza con [un despliegue solo de texto](docs/CODEX.md). Protege la ruta `/admin` con Cloudflare Access y permite el acceso únicamente a tu dirección de correo. Puedes añadir R2 más adelante.
 2. Inicia sesión, abre **Equipos** y pulsa **Vincular** junto a la [primera cuenta](docs/PAIRING.md). Compara los códigos en ambas pantallas antes de aceptar.

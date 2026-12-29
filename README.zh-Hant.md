@@ -1,30 +1,43 @@
-<p align="center">
-  <img src="public/icon.png" width="88" height="88" alt="">
-</p>
-
-<h1 align="center">MiceCrew</h1>
+<h1 align="center"><img src="public/icon.png" alt="" width="38" height="38" align="middle"> MiceCrew</h1>
 
 <p align="center">
-  <strong>用一個看板管理多個 AI 助理帳號。</strong><br>
-  先在自己電腦上記下工作，再指定帳號派工，集中看進度、回覆問題和收取成果。
+  <strong>把工作分給不同 AI 助理，在同一個地方收回覆。</strong><br>
+  指定帳號接手任務，查看進度和待回覆的問題，完成後還能在原對話追問。
 </p>
 
 <p align="center">
-  <a href="#快速開始">快速開始</a> ·
-  <a href="docs/SELF_HOST.zh-Hant.md">個人自架</a> ·
-  <a href="docs/CODEX.md">交給 Codex 部署</a> ·
-  <a href="LICENSE">MIT</a>
+  <strong><a href="#交給-codex-部署">交給 Codex 部署</a></strong> ·
+  <a href="#快速開始">先在本機試用</a> ·
+  <a href="docs/SELF_HOST.zh-Hant.md">手動自架</a>
 </p>
 
-<p align="center">
-  <a href="README.md">English</a> · <strong>繁體中文</strong> · <a href="README.zh-Hans.md">简体中文</a> · <a href="README.es.md">Español</a>
-</p>
+<p align="center"><a href="README.md">English</a> · <strong>繁體中文</strong> · <a href="README.zh-Hans.md">简体中文</a> · <a href="README.es.md">Español</a></p>
 
-![MiceCrew  的示範看板，依進度排列多個助理帳號的任務](docs/board-zh.png)
+![MiceCrew 工作總覽顯示四個助理帳號，有兩項等我回覆，一項正在測試登入，一項已完成。](docs/board-zh.png)
 
-如果你同時用兩個 Dot 帳號，可以把它們分別取名為「個人」和「工作」，記下各自負責的專案。每天先看「等我處理」，回覆需要你決定的問題。打開任務，就能從原始要求一路看到最後交付的檔案。
+**同一個平台有兩個帳號？** 一個 Dot 帳號整理訪談，另一個測試登入。點「等我處理」，就能看到哪些問題需要你決定。*圖中為模擬資料。*
+
+## 交給 Codex 部署
+
+在 Mac 或 Windows 電腦上開啟 Codex，直接貼上整段。裡面已附專案網址，不用先下載程式碼。
+
+```text
+Help me deploy https://github.com/HuangChILun/MiceCrew
+to my Cloudflare account, starting with text only.
+Use this repo if open, or clone it into a new folder.
+Follow AGENTS.md and docs/CODEX.md. Run local checks.
+Show the plan and possible costs. Wait for my approval
+before making any cloud changes.
+Help me pair one assistant and verify a MICE-OK reply.
+```
+
+你需要自己的 Cloudflare 帳戶，以及支援遠端 MCP 和 OAuth 的助理帳號。登入和確認配對要由你本人完成。請勿把密碼、權杖或驗證碼貼進對話。
+
+[Codex 會做哪些事](docs/CODEX.md) · [配對第一個助理](#連接第一台助理)
 
 ## 快速開始
+
+**想先試用？** 本機示範免登入。要把任務送給助理，請先[自架 Worker](docs/SELF_HOST.zh-Hant.md) 並配對帳號。
 
 安裝 [Node.js](https://nodejs.org/) **22.19 以上版本**，把原始碼解壓或複製到自己有寫入權限的私人資料夾。Windows 和 Mac 都能在專案根目錄執行同一行指令。
 
@@ -61,10 +74,6 @@ node local.mjs
 每個工作台有**一位管理者**，可以配對多個助理帳號。原始碼包含本機工作台、管理端 MCP、Cloudflare Worker、資料庫遷移和部署工具。Cloudflare 與各 AI 服務可能另外收費。
 
 ## 連接第一台助理
-
-用 Codex 開啟專案資料夾，直接說出你的需求，或照[自架指南](docs/SELF_HOST.zh-Hant.md)手動設定。給 Codex 的英文範例如下。
-
-> Help me deploy MiceCrew to my Cloudflare account. Start with a local check and show me the plan before making any cloud changes.
 
 1. 先從[純文字派工](docs/CODEX.md)開始。用 Cloudflare Access 保護 `/admin`，只允許你本人的完整 Email。之後要用附件再加開 R2。
 2. 登入後開啟「電腦管理」，在目標電腦旁按「配對」，照[配對指南](docs/PAIRING.md)核對兩邊的配對碼。
