@@ -15,10 +15,10 @@
 
 <a name="demo"></a>
 <p align="center">
-  <strong>Four bots. One board.</strong> · 54s · Unmute for English narration · <a href="docs/DEMO.md">Transcript</a>
+  <strong>Four apps. One board.</strong> · 38s · Unmute for English narration · <a href="docs/DEMO.md#trailer">Transcript</a> · <a href="docs/DEMO.md#walkthrough">54s walkthrough</a>
 </p>
 
-https://github.com/user-attachments/assets/9cbf1f40-e0eb-45cf-a8e7-45611e14432d
+https://github.com/user-attachments/assets/8ffb6663-6fee-4c25-b173-cb467c5fece7
 
 Ask Muse to find Instagram Reels and Grok to collect questions on X. Have Duet turn the top question into a 15-second script. Schedule Dot’s report for Monday mornings and get all four results on one board. *Simulated tasks and results.*
 

@@ -15,10 +15,10 @@
 
 <a name="demo"></a>
 <p align="center">
-  <strong>Cuatro asistentes, un tablero</strong> · 54 s · Activa el audio en inglés · <a href="docs/DEMO.md">Transcripción en inglés</a>
+  <strong>Cuatro apps, un tablero</strong> · 38 s · Activa el audio en inglés · <a href="docs/DEMO.md#trailer">Transcripción en inglés</a> · <a href="docs/DEMO.md#walkthrough">Demo de 54 s</a>
 </p>
 
-https://github.com/user-attachments/assets/9cbf1f40-e0eb-45cf-a8e7-45611e14432d
+https://github.com/user-attachments/assets/8ffb6663-6fee-4c25-b173-cb467c5fece7
 
 Pide a Muse que busque reels en Instagram y a Grok que recopile preguntas en X. Encarga a Duet un guion de 15 segundos sobre la pregunta más frecuente y programa el informe de Dot para cada lunes por la mañana. Los cuatro entregan sus resultados en el mismo tablero. *Las tareas y los resultados son simulados.*
 

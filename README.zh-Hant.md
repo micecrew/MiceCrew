@@ -15,10 +15,10 @@
 
 <a name="demo"></a>
 <p align="center">
-  <strong>四個助理，一個看板。</strong> · 54 秒 · 開啟聲音收聽英文旁白 · <a href="docs/DEMO.md">英文逐字稿</a>
+  <strong>四個 App，一個看板。</strong> · 38 秒 · 開啟聲音收聽英文旁白 · <a href="docs/DEMO.md#trailer">英文逐字稿</a> · <a href="docs/DEMO.md#walkthrough">54 秒完整版</a>
 </p>
 
-https://github.com/user-attachments/assets/9cbf1f40-e0eb-45cf-a8e7-45611e14432d
+https://github.com/user-attachments/assets/8ffb6663-6fee-4c25-b173-cb467c5fece7
 
 請 Muse 找 Instagram Reels，讓 Grok 整理 X 上的常見問題。把最多人問的那題交給 Duet 寫成 15 秒腳本，再設定排程，讓 Dot 每週一早上交報告。四個助理的成果都回到同一個看板。 *影片中的任務與結果皆為模擬。*
 
