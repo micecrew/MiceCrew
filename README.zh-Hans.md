@@ -13,9 +13,22 @@
 
 <p align="center"><a href="README.md">English</a> · <a href="README.zh-Hant.md">繁體中文</a> · <strong>简体中文</strong> · <a href="README.es.md">Español</a></p>
 
+<a name="demo"></a>
+<p align="center">
+  <strong>四个助手，一个看板。</strong> · 54 秒 · 开启声音收听英文旁白 · <a href="docs/DEMO.md">英文文字稿</a>
+</p>
+
+https://github.com/user-attachments/assets/9cbf1f40-e0eb-45cf-a8e7-45611e14432d
+
+请 Muse 查找 Instagram Reels，让 Grok 整理 X 上的常见问题。把大家问得最多的问题交给 Duet 写成 15 秒的脚本，再设置定时任务，让 Dot 每周一早上提交报告。四个助手的成果都能在同一个看板上查看。 *视频中的任务和结果均为模拟。*
+
+<details>
+<summary>查看四个助手账号的看板截图</summary>
+
 ![MiceCrew 工作概览显示四个助手账号，两项等我回复，一项正在测试登录，一项已完成。](docs/board-zh-Hans.png)
 
 **同一个平台有两个账号？** 让一个整理访谈，另一个测试登录。打开“待我处理”，就能集中查看需要你决定的问题。*图中为模拟数据。*
+</details>
 
 ## 用 Codex 部署
 

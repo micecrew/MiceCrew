@@ -13,9 +13,22 @@
 
 <p align="center"><a href="README.md">English</a> · <a href="README.zh-Hant.md">繁體中文</a> · <a href="README.zh-Hans.md">简体中文</a> · <strong>Español</strong></p>
 
+<a name="demo"></a>
+<p align="center">
+  <strong>Cuatro asistentes, un tablero</strong> · 54 s · Activa el audio en inglés · <a href="docs/DEMO.md">Transcripción en inglés</a>
+</p>
+
+https://github.com/user-attachments/assets/9cbf1f40-e0eb-45cf-a8e7-45611e14432d
+
+Pide a Muse que busque reels en Instagram y a Grok que recopile preguntas en X. Encarga a Duet un guion de 15 segundos sobre la pregunta más frecuente y programa el informe de Dot para cada lunes por la mañana. Los cuatro entregan sus resultados en el mismo tablero. *Las tareas y los resultados son simulados.*
+
+<details>
+<summary>Ver el tablero con cuatro cuentas de asistentes</summary>
+
 ![Cuatro cuentas en MiceCrew. Dos esperan una respuesta, una prueba el inicio de sesión y otra ha terminado.](docs/board-es.png)
 
 **¿Tienes dos cuentas en el mismo servicio?** Pide a una que resuma las entrevistas y a otra que pruebe el inicio de sesión. Abre **Requiere atención** para responder a las preguntas de ambas. *Datos de ejemplo.*
+</details>
 
 ## Desplegar con Codex
 

@@ -13,9 +13,22 @@
 
 <p align="center"><a href="README.md">English</a> · <strong>繁體中文</strong> · <a href="README.zh-Hans.md">简体中文</a> · <a href="README.es.md">Español</a></p>
 
+<a name="demo"></a>
+<p align="center">
+  <strong>四個助理，一個看板。</strong> · 54 秒 · 開啟聲音收聽英文旁白 · <a href="docs/DEMO.md">英文逐字稿</a>
+</p>
+
+https://github.com/user-attachments/assets/9cbf1f40-e0eb-45cf-a8e7-45611e14432d
+
+請 Muse 找 Instagram Reels，讓 Grok 整理 X 上的常見問題。把最多人問的那題交給 Duet 寫成 15 秒腳本，再設定排程，讓 Dot 每週一早上交報告。四個助理的成果都回到同一個看板。 *影片中的任務與結果皆為模擬。*
+
+<details>
+<summary>查看四個助理帳號的看板截圖</summary>
+
 ![MiceCrew 工作總覽顯示四個助理帳號，有兩項等我回覆，一項正在測試登入，一項已完成。](docs/board-zh.png)
 
 **同一個平台有兩個帳號？** 一個 Dot 帳號整理訪談，另一個測試登入。點「等我處理」，就能看到哪些問題需要你決定。*圖中為模擬資料。*
+</details>
 
 ## 交給 Codex 部署
 

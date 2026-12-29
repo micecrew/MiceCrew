@@ -13,9 +13,22 @@
 
 <p align="center"><strong>English</strong> · <a href="README.zh-Hant.md">繁體中文</a> · <a href="README.zh-Hans.md">简体中文</a> · <a href="README.es.md">Español</a></p>
 
+<a name="demo"></a>
+<p align="center">
+  <strong>Four bots. One board.</strong> · 54s · Unmute for English narration · <a href="docs/DEMO.md">Transcript</a>
+</p>
+
+https://github.com/user-attachments/assets/9cbf1f40-e0eb-45cf-a8e7-45611e14432d
+
+Ask Muse to find Instagram Reels and Grok to collect questions on X. Have Duet turn the top question into a 15-second script. Schedule Dot’s report for Monday mornings and get all four results on one board. *Simulated tasks and results.*
+
+<details>
+<summary>View the board with four assistant accounts</summary>
+
 ![Four assistant accounts in MiceCrew. Two need a reply, one is testing sign-in and one has finished.](docs/board-en.png)
 
 **Two accounts on the same service?** One Dot account is summarizing interviews while the other tests sign-in. Open **Needs attention** to answer questions from either account. *Sample data.*
+</details>
 
 ## Deploy with Codex
 
