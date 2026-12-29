@@ -132,33 +132,50 @@ export async function syncPublishedFile(dir, file) {
 
 // Node's mode and uid fields do not represent Windows account permissions.
 // Use the native ACL for the owner's local MCP outbox and results directories.
-export async function privateWindowsPaths(paths) {
+export async function windowsPathIssue(paths) {
   const inspection = [
     "$ErrorActionPreference = 'Stop'",
-    "$sid = [System.Security.Principal.SecurityIdentifier]",
-    "$user = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value",
+    "$sid = [Security.Principal.SecurityIdentifier]",
+    "$user = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value",
     "$trusted = @($user, 'S-1-5-18', 'S-1-5-32-544')",
-    "$write = [System.Security.AccessControl.FileSystemRights]'Write, Delete, ChangePermissions, TakeOwnership, DeleteSubdirectoriesAndFiles'",
-    "foreach ($p in (ConvertFrom-Json -InputObject $env:MICECREW_PATHS)) {",
-    "  $item = Get-Item -Force -LiteralPath $p",
-    "  if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { exit 1 }",
-    "  $acl = Get-Acl -LiteralPath $p",
-    "  if ($trusted -notcontains $acl.GetOwner($sid).Value) { exit 1 }",
-    "  foreach ($rule in $acl.GetAccessRules($true, $true, $sid)) {",
-    "    if (($rule.PropagationFlags -band [System.Security.AccessControl.PropagationFlags]::InheritOnly) -and $rule.IdentityReference.Value -eq 'S-1-3-0') { continue }",
-    "    if ($rule.AccessControlType -eq 'Allow' -and ($rule.FileSystemRights -band $write) -and $trusted -notcontains $rule.IdentityReference.Value) { exit 1 }",
+    "$write = [int][Security.AccessControl.FileSystemRights]'Write, Delete, ChangePermissions, TakeOwnership, DeleteSubdirectoriesAndFiles'",
+    "$checked = 0",
+    "$paths = ConvertFrom-Json -InputObject $env:MICECREW_PATHS",
+    "foreach ($p in $paths) {",
+    "  $attrs = [int][IO.File]::GetAttributes($p)",
+    "  if ($attrs -band [int][IO.FileAttributes]::ReparsePoint) { exit 21 }",
+    "  if ($attrs -band [int][IO.FileAttributes]::Directory) {",
+    "    $acl = [IO.Directory]::GetAccessControl($p)",
+    "  } else {",
+    "    $acl = [IO.File]::GetAccessControl($p)",
     "  }",
+    "  $owner = $acl.GetOwner($sid).Value",
+    "  if ($trusted -notcontains $owner) { exit 22 }",
+    "  foreach ($rule in $acl.GetAccessRules($true, $true, $sid)) {",
+    "    $id = $rule.IdentityReference.Value",
+    "    if ($id -eq 'S-1-3-0' -and ([int]$rule.PropagationFlags -band [int][Security.AccessControl.PropagationFlags]::InheritOnly)) { continue }",
+    "    if ($trusted -contains $id -or $rule.AccessControlType -ne 'Allow') { continue }",
+    "    if ([int]$rule.FileSystemRights -band $write) { exit 23 }",
+    "  }",
+    "  $checked++",
     "}",
+    "Write-Output $checked",
   ].join("\n");
+  const failed = "Could not verify Windows attachment permissions.";
+  if (!paths.length) return failed;
   try {
-    await exec(shell(process.env), [...powershell, inspection], {
+    const { stdout } = await exec(shell(process.env), [...powershell, inspection], {
       env: { ...process.env, MICECREW_PATHS: JSON.stringify(paths) },
       timeout: 12000,
       windowsHide: true,
       shell: false,
     });
-    return true;
-  } catch {
-    return false;
+    return stdout.trim() === String(paths.length) ? null : failed;
+  } catch (error) {
+    // Only expose fixed reasons. PowerShell errors can include private paths.
+    if (error.code === 21) return "Attachment paths cannot be reparse points.";
+    if (error.code === 22) return "The attachment path has an untrusted owner.";
+    if (error.code === 23) return "Other accounts can write to the attachment path.";
+    return failed;
   }
 }

@@ -17,6 +17,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { makeServer, names } from "./server.mjs";
 import { cloud, sha256 } from "./transport.mjs";
+import { windowsPathIssue } from "../desktop/platform.mjs";
 
 const origin = "https://test.account.workers.dev",
   second = randomUUID();
@@ -213,6 +214,10 @@ test("傳送指定文字和一般檔案，拒絕跨目錄、符號連結與硬�
     if (process.platform !== "win32" || e.code !== "EPERM") throw e;
     // Without Developer Mode a junction still exercises reparse-point rejection.
     symlinkSync(root, join(path, "link"), "junction");
+  }
+  if (process.platform === "win32") {
+    assert.match(await windowsPathIssue([root, join(path, "link")]), /reparse/);
+    assert.match(await windowsPathIssue([join(path, "missing")]), /verify/);
   }
   linkSync(outside, join(path, "hard"));
   writeFileSync(join(path, "a.txt"), "abc");

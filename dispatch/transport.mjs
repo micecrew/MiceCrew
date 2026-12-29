@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import {
   accessCommand,
-  privateWindowsPaths,
+  windowsPathIssue,
   syncPublishedFile,
   validDeviceName,
 } from "../desktop/platform.mjs";
@@ -166,6 +166,11 @@ const okName = (name) =>
   !/[\\/\x00-\x1f\x7f:\u202a-\u202e\u2066-\u2069]/u.test(name);
 export const sha256 = (b) => createHash("sha256").update(b).digest("hex");
 
+async function checkWindowsPaths(paths) {
+  const issue = await windowsPathIssue(paths);
+  if (issue !== null) throw new DeskError(issue);
+}
+
 async function folder(root, kind) {
   const path = join(root, kind);
   ensure(
@@ -177,13 +182,15 @@ async function folder(root, kind) {
   });
   const s = await lstat(path);
   ensure(
-    s.isDirectory() &&
-      (await realpath(path)) === path &&
-      (process.platform === "win32"
-        ? await privateWindowsPaths([root, path])
-        : s.uid === process.getuid() && !(s.mode & 0o022)),
-    "The directory must not be a link or writable by other users.",
+    s.isDirectory() && (await realpath(path)) === path,
+    "The attachment directory must be a real directory, not a link.",
   );
+  if (process.platform === "win32") await checkWindowsPaths([root, path]);
+  else
+    ensure(
+      s.uid === process.getuid() && !(s.mode & 0o022),
+      "Use a private directory owned by the current user.",
+    );
   return path;
 }
 export async function outbox(root) {
@@ -213,11 +220,10 @@ export async function prepareInput(root, item) {
     ensure(
       before.isFile() &&
         before.nlink === 1n &&
-        (process.platform !== "win32" ||
-          ((await realpath(path)) === path &&
-            (await privateWindowsPaths([path])))),
+        (process.platform !== "win32" || (await realpath(path)) === path),
       "Use a private, regular outbox file without other links.",
     );
+    if (process.platform === "win32") await checkWindowsPaths([path]);
     const f = await open(
       path,
       constants.O_RDONLY |
