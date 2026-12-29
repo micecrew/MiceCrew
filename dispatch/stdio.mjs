@@ -6,12 +6,13 @@ import { makeServer } from "./server.mjs";
 import { cloud } from "./transport.mjs";
 
 process.umask(0o077);
-const project = realpathSync(fileURLToPath(new URL("../", import.meta.url)));
+// Use the same native path spelling as the attachment checks, including on Windows.
+const project = realpathSync.native(fileURLToPath(new URL("../", import.meta.url)));
 const root = join(project, "local-data");
 async function aliases() {
   let db;
   try {
-    if (realpathSync(root) !== root) return {};
+    if (realpathSync.native(root) !== root) return {};
     const file = join(root, "drafts.sqlite");
     if (!lstatSync(file).isFile()) return {};
     const { DatabaseSync } = await import("node:sqlite");

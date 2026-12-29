@@ -38,7 +38,8 @@ const makeState = () => ({
   requests: [{ id: "test-pair-private" }],
 });
 async function fixture(t, backend) {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "local-desk-")));
+  // Windows TEMP can contain an 8.3 alias. Match fs.promises.realpath in transport.
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), "local-desk-")));
   const s = makeState(),
     assignments = [];
   const api = backend ?? {
