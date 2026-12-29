@@ -1,0 +1,18 @@
+{
+  "name": "micecrew-local",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local-only MiceCrew task dispatch for Codex and Claude",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "test": "node --test *.test.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "zod": "4.6.7"
+  },
+  "license": "MIT"
+}

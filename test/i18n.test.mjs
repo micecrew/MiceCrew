@@ -1,0 +1,144 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
+import { browserCopy } from "../src/browser-copy.mjs";
+
+const html = readFileSync("public/index.html", "utf8");
+const scripts = [...html.matchAll(/<script defer src="\/([\w-]+\.js)"/g)].map(
+  (m) => m[1],
+);
+const source = scripts
+  .slice(0, scripts.indexOf("schedules.js") + 1)
+  .map((name) => readFileSync("public/" + name, "utf8"))
+  .join("\n");
+const ui = (tag, saved, native, platform = "Win32") => {
+  const stub = {};
+  const context = {
+    navigator: { language: tag, platform },
+    document: {
+      title: "MiceCrew",
+      documentElement: {},
+      querySelectorAll: () => [],
+      getElementById: () => stub,
+      querySelector: () => stub,
+    },
+    window: { miceCrewLanguage: native },
+    localStorage: { getItem: () => saved },
+  };
+  return runInNewContext(
+    source +
+      "\n;({catalogs, messages, errorMessages, language, locale, tr, localizeError, deploymentPrompt, assistantInstructions, reportingInstructions, scheduleReportExample, lang: document.documentElement.lang})",
+    context,
+  );
+};
+const inputs = [
+  ["zh-CN", "zh-Hans"],
+  ["zh-SG", "zh-Hans"],
+  ["zh-Hans-HK", "zh-Hans"],
+  ["zh-TW", "zh-Hant"],
+  ["zh-Hant-CN", "zh-Hant"],
+  ["zh-HK", "zh-Hant"],
+  ["zh-MO", "zh-Hant"],
+  ["es", "es"],
+  ["es-ES", "es"],
+  ["es-MX", "es"],
+  ["es-419", "es"],
+  ["en-GB", "en"],
+  ["de", "en"],
+];
+
+test("browser and Worker agree on locale variants and respect saved or native UI preferences", () => {
+  for (const [tag, id] of inputs) {
+    const u = ui(tag);
+    assert.equal(u.language, id, tag);
+    assert.equal(u.lang, id);
+    assert.equal(
+      browserCopy(
+        new Request("https://example.org/", {
+          headers: { "Accept-Language": tag },
+        }),
+      ).lang,
+      id,
+    );
+    assert(html.includes('value="' + id + '"'));
+  }
+  assert.equal(ui("es-MX", "zh-Hans").language, "zh-Hans");
+  assert.equal(ui("zh-CN", "es", "zh-Hant").language, "zh-Hant");
+  assert.equal(ui("zh-CN", "unknown").language, "zh-Hans");
+  assert.equal(ui("es-MX").locale(), "es");
+  assert.equal(ui("zh-CN").locale(), "zh-CN");
+  assert.equal(
+    browserCopy(
+      new Request("https://example.org/", {
+        headers: { "Accept-Language": "fr, en;q=0.1, es;q=0.9, zh;q=0" },
+      }),
+    ).lang,
+    "es",
+  );
+});
+
+test("Spanish and Simplified Chinese cover all UI labels, errors and placeholders", () => {
+  const protocol = new Set([
+    "schedReqLine",
+    "schedPrompt",
+    "schedInstruction",
+    "schedConfirm",
+  ]);
+  const tokens = (s) => (s.match(/\{\w+\}/g) ?? []).sort();
+  for (const lang of ["es", "zh-Hans"]) {
+    const u = ui(lang);
+    const { labels, errors } = u.catalogs[lang];
+    assert.deepEqual(
+      Object.keys(labels).sort(),
+      Object.keys(u.messages)
+        .filter((k) => !protocol.has(k))
+        .sort(),
+    );
+    assert.deepEqual(
+      Object.keys(errors).sort(),
+      Object.keys(u.errorMessages).sort(),
+    );
+    for (const [key, s] of Object.entries(labels)) {
+      const en = u.messages[key][1];
+      assert(s.trim().length, key);
+      assert.deepEqual(tokens(s), tokens(en), key);
+      assert.equal(s.startsWith(" "), en.startsWith(" "), key);
+      assert.equal(s.endsWith(" "), en.endsWith(" "), key);
+      assert.doesNotMatch(u.tr(key), /⌘|\bMac\b/, key);
+      if (lang === "es") assert.doesNotMatch(s, /\p{Script=Han}/u, key);
+    }
+    for (const [text, target] of Object.entries(errors)) {
+      assert(target.trim().length);
+      assert.equal(u.localizeError(text), target);
+      assert.equal(u.localizeError(u.errorMessages[text]), target);
+    }
+    assert(
+      u.tr("newTask").includes(lang === "es" ? "Nueva tarea" : "新建任务"),
+    );
+    assert(u.tr("manualCopy").includes("Ctrl+C"));
+    assert(u.tr("downloadMac").includes(lang === "es" ? "Descargar" : "下载"));
+    assert(u.tr("planNew").includes(lang === "es" ? "rutina" : "计划"));
+  }
+});
+
+test("user text remains verbatim and generated prompts stay English in each language", () => {
+  const en = ui("en");
+  const unchanged = "Mi Mac ⌘C 中文 {name} | Trabajo";
+  for (const lang of ["zh-Hant", "zh-Hans", "es", "en"]) {
+    const u = ui(lang);
+    assert(u.tr("nextTask", { name: unchanged }).includes(unchanged));
+    assert.equal(u.localizeError(unchanged), unchanged);
+    for (const name of [
+      "deploymentPrompt",
+      "assistantInstructions",
+      "scheduleReportExample",
+    ])
+      assert.equal(u[name], en[name]);
+    for (const files of [true, false])
+      assert.equal(
+        u.reportingInstructions("test", files),
+        en.reportingInstructions("test", files),
+      );
+  }
+});

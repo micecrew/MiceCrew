@@ -1,0 +1,534 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { launch } from "../local.mjs";
+
+function sandbox(t) {
+  const root = mkdtempSync(join(tmpdir(), "micecrew-test-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  return root;
+}
+
+async function connect(directory, opts) {
+  const app = await launch({ directory, ...opts });
+  const [base, nonce] = app.address.split("#");
+  const origin = new URL(base).origin;
+  const { session } = await (
+    await fetch(base + "start", {
+      method: "POST",
+      headers: { origin, "x-boot": nonce },
+    })
+  ).json();
+  const call = async (body, route = "local") => {
+    const res = await fetch(base + route, {
+      method: body ? "POST" : "GET",
+      headers: { origin, "x-hub": session },
+      body: body && JSON.stringify(body),
+    });
+    return { status: res.status, ...(await res.json()) };
+  };
+  return { call, close: app.close };
+}
+
+test("背景更新逾時與斷線可重試，拒絕授權則鎖定，不自動登入或重送", async (t) => {
+  const actions = [],
+    reads = [];
+  let failToken = true;
+  const { call, close } = await connect(sandbox(t), {
+    origin: "https://test.hub.workers.dev",
+    getToken: async (action) => {
+      actions.push(action);
+      if (failToken) {
+        failToken = false;
+        throw Object.assign(new Error("timeout"), { killed: true });
+      }
+      return "test-session";
+    },
+    request: async (url, init) => {
+      reads.push(init.method);
+      switch (reads.length) {
+        case 1:
+          throw new TypeError("network");
+        case 2:
+          throw new DOMException("timeout", "TimeoutError");
+        case 3:
+          return new Response("busy", { status: 429 });
+        case 4:
+          return new Response("bad gateway", { status: 502 });
+        case 6:
+          return new Response("forbidden", { status: 403 });
+        default:
+          return Response.json({
+            tasks: [],
+            rev: 7,
+            sessionUntil: Date.now() + 60000,
+          });
+      }
+    },
+  });
+  t.after(close);
+  const read = () => call(null, "api");
+  for (const status of [504, 503, 504, 429, 503, 200, 401])
+    assert.equal((await read()).status, status);
+  assert.equal((await call()).local, true);
+  assert.deepEqual(actions, ["token", "token"]);
+  assert.equal((await read()).status, 200);
+  assert.deepEqual(actions, ["token", "token", "token"]);
+  assert.deepEqual(reads, Array(7).fill("GET"));
+});
+
+test("升級舊資料、變更分工與進度、避免重複歷程及刪除", async (t) => {
+  const root = sandbox(t);
+  mkdirSync(join(root, "local-data"));
+  const db = new DatabaseSync(join(root, "local-data", "drafts.sqlite"));
+  db.exec(`CREATE TABLE drafts(id TEXT PRIMARY KEY, agent TEXT, title TEXT, detail TEXT, updated INTEGER);
+           INSERT INTO drafts VALUES ('old','grok','競品','',1234);`);
+  db.close();
+  const app = await connect(root);
+  try {
+    const {
+      tasks: [task],
+      history,
+    } = await app.call();
+    assert.equal(history.length, 1);
+    assert.equal(history[0].stamp, 1234);
+    assert.equal(history[0].kind, "snapshot");
+    const edit = { ...task, op: "edit", stage: "waiting", note: "確認規格" };
+    assert((await app.call(edit)).ok);
+    assert.equal((await app.call(edit)).status, 400);
+    assert(
+      (await app.call({ ...edit, version: 2, agent: "muse", note: "換人處理" }))
+        .ok,
+    );
+    assert(
+      (
+        await app.call({
+          ...edit,
+          version: 3,
+          agent: "muse",
+          stage: "done",
+          note: "完成",
+        })
+      ).ok,
+    );
+    assert(
+      (
+        await app.call({
+          ...edit,
+          version: 4,
+          agent: "muse",
+          stage: "working",
+          note: "重啟",
+        })
+      ).ok,
+    );
+  } finally {
+    app.close();
+  }
+  const reopened = await connect(root);
+  try {
+    const { history } = await reopened.call();
+    assert.deepEqual(
+      history.map((x) => x.kind),
+      ["reopen", "stage", "reassign", "stage", "snapshot"],
+    );
+    assert.equal(history[3].note, "確認規格");
+    assert.equal(history[3].agent, "grok");
+    assert(
+      (await reopened.call({ op: "removeDraft", id: "old", version: 5 })).ok,
+    );
+    assert.equal((await reopened.call()).history.length, 0);
+  } finally {
+    reopened.close();
+  }
+});
+
+test("本機與雲端歷程合併，派工不傳送私人筆記，成功後清除本機副本", async (t) => {
+  const root = sandbox(t);
+  const remote = {
+    task: "r",
+    status: "working",
+    who: "muse",
+    note: "已接單",
+    stamp: 1234,
+  };
+  const sent = [];
+  const app = await connect(root, {
+    origin: "https://test.hub.workers.dev",
+    getToken: async () => "test",
+    request: async (url, req) => {
+      if (req.body) sent.push(JSON.parse(req.body));
+      return Response.json(
+        req.body ? { ok: true } : { tasks: [], history: [remote], rev: 8 },
+      );
+    },
+  });
+  try {
+    await app.call({
+      op: "assign",
+      agent: "dot",
+      title: "新任務",
+      detail: "說明",
+      note: "私人筆記",
+    });
+    const {
+      history,
+      tasks: [task],
+    } = await app.call(null, "api");
+    assert.equal(history[0].note, "私人筆記");
+    assert.equal(history[0].kind, "create");
+    assert.deepEqual(history[1], remote);
+    assert.equal((await app.call()).history.length, 1);
+    assert.equal(sent.length, 0);
+    assert(
+      (await app.call({ op: "publishDraft", id: task.id, version: 1 }, "api"))
+        .ok,
+    );
+    assert.deepEqual(sent, [
+      {
+        op: "assign",
+        agent: "dot",
+        title: "新任務",
+        detail: "說明",
+        draft: task.id,
+      },
+    ]);
+    assert.deepEqual((await app.call(null, "api")).history, [remote]);
+    assert.deepEqual((await app.call()).history, []);
+  } finally {
+    app.close();
+  }
+});
+
+const machine = (name, provider = "dot") => ({
+  op: "saveMachine",
+  provider,
+  name,
+  job: "私人分工",
+  project: "研究計畫",
+});
+test("同平台多機可改名、轉派與封存，重開後任務和歷程仍依原 ID 歸屬", async (t) => {
+  const root = sandbox(t);
+  const app = await connect(root);
+  const { call } = app;
+  let dot;
+  try {
+    const init = await call();
+    assert.deepEqual(
+      init.machines.map((m) => m.agent),
+      ["muse", "grok", "duet", "dot"],
+    );
+    assert.equal((await call(machine("不支援", "other"))).status, 400);
+    dot = (await call(machine("Dot 02"))).agent;
+    assert.match(dot, /^[0-9a-f-]{36}$/);
+    const grok = (await call(machine("Grok 02", "grok"))).agent;
+    const muse = (await call(machine("Muse 02", "muse"))).agent;
+    assert.equal(new Set([dot, grok, muse]).size, 3);
+    assert.equal((await call(machine(" dot 02 "))).status, 400);
+    assert.equal(
+      (await call({ ...machine("Dot 03", "grok"), agent: dot, version: 1 }))
+        .status,
+      400,
+    );
+    assert.equal(
+      (await call({ op: "assign", agent: "dot02", title: "無效" })).status,
+      400,
+    );
+    assert.ok(
+      (
+        await call({
+          op: "assign",
+          agent: dot,
+          title: "多機測試",
+          stage: "waiting",
+          note: "等確認",
+        })
+      ).ok,
+    );
+    assert.ok(
+      (await call({ ...machine("產品設計"), agent: dot, version: 1 })).ok,
+    );
+    assert.equal(
+      (await call({ ...machine("失效編輯"), agent: dot, version: 1 })).status,
+      400,
+    );
+    const archive = {
+      op: "setArchive",
+      agent: dot,
+      version: 2,
+      archived: true,
+    };
+    assert.equal((await call(archive)).status, 400);
+    const {
+      tasks: [task],
+      agents,
+      roles,
+    } = await call();
+    assert.equal(agents[dot], "產品設計");
+    assert.equal(roles[dot], "私人分工");
+    assert.equal(roles.dot, undefined);
+    assert.equal(agents.dot, "ChatGPT Dot");
+    assert.equal(task.agent, dot);
+    assert.ok((await call({ ...task, op: "edit", agent: "dot" })).ok);
+    assert.ok((await call(archive)).ok);
+    assert.equal(
+      (await call({ op: "assign", agent: dot, title: "封存不可派" })).status,
+      400,
+    );
+    assert.equal((await call({ ...archive, archived: false })).status, 400);
+  } finally {
+    app.close();
+  }
+  const next = await connect(root);
+  t.after(next.close);
+  const data = await next.call();
+  assert.equal(data.machines.length, 7);
+  const m = data.machines.find((m) => m.agent === dot);
+  assert.equal(m.archived, true);
+  assert.equal(m.project, "研究計畫");
+  assert.deepEqual(
+    data.history.map((h) => h.agent),
+    ["dot", dot],
+  );
+  assert.ok(
+    (
+      await next.call({
+        op: "setArchive",
+        agent: dot,
+        version: m.version,
+        archived: false,
+      })
+    ).ok,
+  );
+  assert.equal(
+    (await next.call()).machines.find((m) => m.agent === dot).archived,
+    false,
+  );
+  assert.ok((await next.call({ op: "assign", agent: dot, title: "還原" })).ok);
+});
+test("舊雲端只能使用原有 ID，新機永不退回同平台預設收件人", async (t) => {
+  const sent = [];
+  const app = await connect(sandbox(t), {
+    origin: "https://test.hub.workers.dev",
+    getToken: async () => "test",
+    request: async (url, req) => {
+      if (req.body) sent.push(JSON.parse(req.body));
+      return Response.json(
+        req.body ? { ok: true } : { tasks: [], rev: 4, connections: ["grok"] },
+      );
+    },
+  });
+  t.after(app.close);
+  const { agent } = await app.call(machine("Grok 2", "grok"));
+  const data = await app.call(null, "api");
+  assert.equal(data.multiMachine, false);
+  assert.equal(data.machines.find((m) => m.agent === agent).remote, false);
+  assert.equal(data.machines.find((m) => m.agent === "grok").remote, true);
+  await app.call({ op: "assign", title: "只留本機", agent });
+  const task = (await app.call()).tasks[0];
+  for (const body of [
+    { op: "assign", agent, title: "不送" },
+    { op: "publishDraft", id: task.id },
+    { op: "grok", agent },
+    { op: "createMachine", agent },
+    { op: "arm", agent },
+  ])
+    assert.equal((await app.call(body, "api")).status, 400);
+  assert.equal(sent.length, 0);
+  assert.equal((await app.call()).tasks.length, 1);
+  assert.equal(
+    (
+      await app.call({
+        op: "setArchive",
+        agent: "grok",
+        version: 1,
+        archived: true,
+      })
+    ).status,
+    400,
+  );
+  assert.ok(
+    (
+      await app.call(
+        { op: "assign", agent: "grok", title: "原有", detail: "" },
+        "api",
+      )
+    ).ok,
+  );
+  assert.equal(sent[0].agent, "grok");
+});
+test("v0.6 快照與逐台註冊、名稱同步、派工、通知、版本、封存及登出隔離", async (t) => {
+  const sent = [];
+  const remoteId = "43210000-1234-4234-8234-0123456789ab";
+  const cloud = [
+    {
+      agent: remoteId,
+      provider: "grok",
+      name: "雲端名稱",
+      version: 1,
+      archived: false,
+    },
+  ];
+  let expired = false;
+  const { call, close } = await connect(sandbox(t), {
+    origin: "https://test.hub.workers.dev",
+    getToken: async () => "test",
+    request: async (url, req) => {
+      if (expired) return Response.json({ error: "expired" }, { status: 401 });
+      if (!req.body)
+        return Response.json({
+          machines: cloud,
+          rev: 7,
+          tasks: [],
+          history: [],
+          connections: [remoteId],
+        });
+      const b = JSON.parse(req.body);
+      sent.push(b);
+      if (b.op === "createMachine")
+        cloud.push({
+          agent: b.agent,
+          name: b.name,
+          provider: b.provider,
+          version: 1,
+          archived: false,
+        });
+      if (b.op === "renameMachine" || b.op === "archiveMachine")
+        Object.assign(
+          cloud.find((m) => m.agent === b.agent),
+          b.op === "renameMachine"
+            ? { name: b.name }
+            : { archived: b.archived },
+          { version: b.version + 1 },
+        );
+      return Response.json({ ok: true });
+    },
+  });
+  t.after(close);
+  const { agent } = await call(machine("Grok 02", "grok"));
+  const snap = () => call(null, "api");
+  const first = await snap();
+  assert.equal(first.multiMachine, true);
+  assert.equal(first.agents[remoteId], "雲端名稱");
+  assert.equal((await call()).agents[remoteId], undefined);
+  assert.ok(
+    (
+      await call(
+        {
+          op: "createMachine",
+          agent,
+          provider: "grok",
+          name: "Grok 02",
+          job: "機密",
+          note: "私人",
+        },
+        "api",
+      )
+    ).ok,
+  );
+  assert.deepEqual(sent.at(-1), {
+    op: "createMachine",
+    agent,
+    provider: "grok",
+    name: "Grok 02",
+  });
+  await snap();
+  assert.equal(
+    (
+      await call(
+        { op: "archiveMachine", agent, version: 2, archived: true },
+        "api",
+      )
+    ).status,
+    400,
+  );
+  assert.ok(
+    (await call({ ...machine("Grok 03", "grok"), agent, version: 1 })).ok,
+  );
+  assert.ok(
+    (
+      await call(
+        { op: "renameMachine", agent, name: "Grok 03", version: 1 },
+        "api",
+      )
+    ).ok,
+  );
+  assert.equal(sent.at(-1).version, 1);
+  await snap();
+  assert.ok(
+    (
+      await call(
+        { op: "assign", agent, title: "產品", note: "私人", stage: "working" },
+        "api",
+      )
+    ).ok,
+  );
+  assert.deepEqual(sent.at(-1), {
+    op: "assign",
+    agent,
+    title: "產品",
+    detail: "",
+  });
+  assert.ok(
+    (await call({ op: "grok", agent, url: "example", secret: "dummy" }, "api"))
+      .ok,
+  );
+  assert.equal(sent.at(-1).agent, agent);
+  assert.ok(
+    (await call({ op: "assign", agent, title: "待發", note: "筆記" })).ok,
+  );
+  const draft = (await call()).tasks[0];
+  assert.equal(
+    (
+      await call(
+        { op: "archiveMachine", agent, version: 2, archived: true },
+        "api",
+      )
+    ).status,
+    400,
+  );
+  assert.ok(
+    (await call({ op: "publishDraft", id: draft.id, version: 1 }, "api")).ok,
+  );
+  assert.deepEqual(sent.at(-1), {
+    op: "assign",
+    agent,
+    title: "待發",
+    detail: "",
+    draft: draft.id,
+  });
+  assert.ok(
+    (
+      await call(
+        { op: "archiveMachine", agent, version: 2, archived: true },
+        "api",
+      )
+    ).ok,
+  );
+  assert.equal(
+    (await snap()).machines.find((m) => m.agent === agent).archived,
+    true,
+  );
+  assert.equal((await call({ op: "arm", agent }, "api")).status, 400);
+  assert.ok(
+    (
+      await call(
+        { op: "archiveMachine", agent, version: 3, archived: false },
+        "api",
+      )
+    ).ok,
+  );
+  await snap();
+  assert.ok(
+    (await call({ op: "assign", agent: remoteId, title: "本機工作" })).ok,
+  );
+  expired = true;
+  assert.equal((await snap()).status, 401);
+  const local = await call();
+  assert.ok(!JSON.stringify(local).includes("雲端名稱"));
+  assert.equal(local.tasks[0].agent, remoteId);
+  assert.equal(local.machines.find((m) => m.agent === agent).archived, false);
+});

@@ -1,0 +1,93 @@
+<p align="center">
+  <img src="public/icon.png" width="88" height="88" alt="">
+</p>
+
+<h1 align="center">MiceCrew</h1>
+
+<p align="center">
+  <strong>Un tablero para todos tus asistentes de IA.</strong><br>
+  Guarda borradores en tu equipo, asigna tareas a una cuenta concreta y sigue las respuestas desde un solo lugar.
+</p>
+
+<p align="center">
+  <a href="#inicio-rápido">Inicio rápido</a> ·
+  <a href="#conectar-un-asistente">Conectar un asistente</a> ·
+  <a href="docs/CODEX.md">Desplegar con Codex</a> ·
+  <a href="LICENSE">MIT</a>
+</p>
+
+<p align="center">
+  <a href="README.md">English</a> · <a href="README.zh-Hant.md">繁體中文</a> · <a href="README.zh-Hans.md">简体中文</a> · <strong>Español</strong>
+</p>
+
+![Tablero de ejemplo de MiceCrew con las tareas de varios asistentes agrupadas por estado](docs/board-es.png)
+
+¿Usas una cuenta de Dot para el trabajo y otra para proyectos personales? En MiceCrew puedes dar un nombre y una función a cada una. Abre **Requiere atención** para ver qué asistentes esperan tu respuesta. En cada tarea encontrarás la conversación y los resultados.
+
+## Inicio rápido
+
+Instala [Node.js](https://nodejs.org/) **22.19 o posterior**. Extrae el código en una carpeta privada donde tengas permiso de escritura. Abre una terminal en la carpeta que contiene `local.mjs` y ejecuta
+
+```sh
+node local.mjs
+```
+
+El tablero se abrirá en el navegador predeterminado. Para probarlo en una carpeta nueva no necesitas instalar dependencias de npm, crear una cuenta ni proporcionar una clave de API. También puedes usar uno de los lanzadores.
+
+| Plataforma | Doble clic | Nueva tarea / Buscar | Interfaz |
+| --- | --- | --- | --- |
+| [Windows 11](docs/WINDOWS.md) | `start.cmd` | `Alt+N` / `Alt+K` | Navegador, versión preliminar |
+| [macOS 14 o posterior](desktop/README.md#english-quick-start) | `start.command` | `⌘N` / `⌘K` | Navegador o aplicación nativa opcional |
+
+1. Abre **⋯** junto a **Conexiones**. Elige **Español** para cambiar de idioma o **Ver demo** para explorar tareas y rutinas de ejemplo.
+2. Sal de la demo. Pulsa **Nueva tarea**, elige un equipo, escribe una tarea y pulsa **Intro**. En modo local, tú registras el progreso.
+3. Pulsa **Ctrl+C** en la terminal para detener el servicio. Al iniciarlo otra vez desde la misma carpeta, verás las tareas guardadas.
+
+Las tareas se guardan en `local-data/drafts.sqlite`. El texto que aún no hayas enviado solo se conserva durante la sesión. Mantén en privado el enlace de inicio. Para usar la aplicación nativa de Mac, instala las herramientas de línea de comandos de Xcode, ejecuta `./desktop/build.sh` y abre `MiceCrew.app` en la carpeta del proyecto.
+
+## ¿Qué puedo hacer en modo local?
+
+| Función | Local | Con tu propio servicio en la nube |
+| --- | :---: | :---: |
+| Organizar cuentas, funciones, borradores y notas | ✓ | ✓ |
+| Enviar tareas, responder preguntas y recibir informes | — | Worker + D1 |
+| Programar envíos o seguir rutinas de otras aplicaciones | — | Worker + D1 |
+| Enviar archivos y descargar resultados | — | Almacenamiento privado R2 opcional |
+
+Cada espacio de trabajo tiene **un propietario** y admite varias cuentas de asistentes. El código incluye el tablero, el servidor MCP local, el Worker de Cloudflare, las migraciones de la base de datos y las herramientas de despliegue. Cloudflare y los proveedores de IA pueden cobrar por sus servicios.
+
+## Conectar un asistente
+
+Abre la carpeta del proyecto en Codex y explica lo que necesitas. También puedes seguir la [guía de despliegue en inglés](docs/SELF_HOST.md). Si prefieres usar Codex, puedes empezar con esta petición.
+
+> Help me deploy MiceCrew to my Cloudflare account. Start with a local check and show me the plan before making any cloud changes.
+
+1. Empieza con [un despliegue solo de texto](docs/CODEX.md). Protege la ruta `/admin` con Cloudflare Access y permite el acceso únicamente a tu dirección de correo. Puedes añadir R2 más adelante.
+2. Inicia sesión en MiceCrew. En **Conexiones**, [vincula una cuenta](docs/PAIRING.md) y confirma que los códigos coinciden.
+3. Envía una tarea que solo requiera responder `MICE-OK`. Pide al asistente que consulte su bandeja. Comprueba que la respuesta aparece en el tablero antes de configurar avisos o rutinas.
+
+Cada asistente trabaja en su propia aplicación y debe aceptar las tareas en cola. Hay perfiles para ChatGPT Dot, Claude Duet, Grok Bot y Meta Muse. La compatibilidad depende de la cuenta, el soporte de MCP remoto y las URL de retorno de OAuth.
+
+## Cómo funciona
+
+- **Tablero local** — Node.js sirve la interfaz en `127.0.0.1`. Al enviar un borrador, se comparten el título y la descripción. Tras el envío se borran el borrador y las notas locales. Guarda antes las notas que quieras conservar.
+- **Worker** — El propietario se autentica con Cloudflare Access. Cada asistente recibe su propio acceso OAuth a `/mcp`. D1 conserva las tareas enviadas, las respuestas y las rutinas. El Worker comprueba las rutinas cada dos minutos, incluso si tu equipo está apagado.
+- **Archivos** — Los archivos enviados caducan a las 48 horas o se eliminan antes si se confirma su recepción. Los resultados caducan a las 72 horas. Solo se descargan cuando lo solicitas. Consulta la [guía de seguridad](SECURITY.md).
+
+Para asignar tareas desde un cliente local de IA de confianza, configura el [servidor MCP del propietario](dispatch/README.md). Usa tu sesión de propietario. Los asistentes remotos deben usar su propia vinculación. Las instrucciones generadas para los asistentes se mantienen en inglés.
+
+## Desarrollo
+
+```sh
+npm run bootstrap
+npm test
+npm run check:release
+```
+
+Las pruebas usan un Worker local y bases de datos temporales. Puedes ejecutar `npm run test:local` sin instalar dependencias. En macOS, `npm run test:ui` requiere una sesión de escritorio y las herramientas de Xcode. En Windows, usa `npm.cmd` si PowerShell bloquea el script de npm.
+
+[Cómo contribuir](CONTRIBUTING.md) · [Cambios](CHANGELOG.md) · [Informar de un problema de seguridad](SECURITY.md#reporting-a-concern)
+
+## Licencia
+
+[MIT](LICENSE) · [Avisos de terceros](THIRD_PARTY_NOTICES.md)

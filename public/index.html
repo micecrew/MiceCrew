@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>MiceCrew</title>
+    <link rel="icon" type="image/png" href="/icon.png" />
+    <link rel="stylesheet" href="/board.css" />
+    <script defer src="/zh-Hans.js"></script>
+    <script defer src="/es.js"></script>
+    <script defer src="/locale.js"></script>
+    <link rel="stylesheet" href="/schedules.css" />
+    <script defer src="/schedules.js"></script>
+    <script defer src="/board.js"></script>
+    <script defer src="/dialogs.js"></script>
+    <script defer src="/machines.js"></script>
+  </head>
+  <body>
+    <aside id="sidebar">
+      <div class="brand">
+        <span id="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span
+        ><span data-text="appName">MiceCrew</span>
+        <button
+          id="hideSidebar"
+          class="rail-switch"
+          aria-controls="sidebar"
+          data-label="hideSidebar"
+        ></button>
+      </div>
+      <nav class="shortcuts" data-label="quickActions">
+        <button id="new" class="nav" disabled>
+          <span data-text="newTask">新增任務</span><kbd data-shortcut="N"></kbd>
+        </button>
+        <div class="search" role="search">
+          <input
+            id="query"
+            type="search"
+            placeholder="搜尋任務與紀錄"
+            data-label="searchLabel"
+            aria-label="搜尋所有任務與歷史紀錄"
+            disabled
+          />
+          <kbd data-shortcut="K"></kbd>
+        </div>
+      </nav>
+      <div class="side-scroll">
+        <nav id="tabs" data-label="workspace" aria-label="工作區"></nav>
+        <h4 class="side-machines">
+          <button
+            type="button"
+            id="foldMachines"
+            aria-expanded="true"
+            aria-controls="people"
+          >
+            <span data-text="myAgents">我的電腦</span>
+          </button>
+          <select
+            id="groupComputers"
+            disabled
+            hidden
+            data-label="groupBy"
+          ></select
+          ><button
+            type="button"
+            id="quickMachine"
+            disabled
+            data-label="newMachine"
+          ></button>
+          <span id="manageSlot" class="nav-slot"></span>
+        </h4>
+        <nav id="people" data-label="byAgent" aria-label="依助理篩選"></nav>
+        <section id="recents" hidden>
+          <h4>
+            <span data-text="recents">最近任務</span
+            ><span id="historySlot" class="nav-slot"></span>
+          </h4>
+          <nav id="recentList" data-label="recents"></nav>
+        </section>
+      </div>
+      <div class="bottom">
+        <button id="quota" hidden></button>
+        <div class="options">
+          <button id="setup" disabled>
+            <span data-text="connections">連線與權限</span>
+          </button>
+          <details id="extras">
+            <summary data-label="extras"></summary>
+            <div class="preferences">
+              <div class="language-control">
+                <select
+                  id="language"
+                  data-label="language"
+                  aria-label="顯示語言"
+                >
+                  <option lang="zh-Hant" value="zh-Hant">繁體中文</option>
+                  <option lang="zh-Hans" value="zh-Hans">简体中文</option>
+                  <option lang="en" value="en">English</option>
+                  <option lang="es" value="es">Español</option>
+                </select>
+              </div>
+              <button id="syncSettings" type="button" hidden>
+                <span data-text="syncSettings">同步設定</span>
+              </button>
+              <button id="demo" disabled>
+                <span data-text="demoBoard">示範看板</span>
+              </button>
+            </div>
+          </details>
+        </div>
+        <div class="state">
+          <span id="device"></span>
+          <div>
+            <b id="sync" role="status" data-text="loading">正在讀取</b
+            ><small id="syncDetail"></small><small id="lastCheck"></small>
+          </div>
+        </div>
+      </div>
+    </aside>
+    <button
+      type="button"
+      id="drawerDismiss"
+      data-label="hideSidebar"
+      tabindex="-1"
+    ></button>
+    <main>
+      <div id="sampleBar" class="notice" hidden>
+        <b data-text="demoMode">示範資料</b
+        ><span data-text="sampleNotice">任務與連線均為模擬，僅供瀏覽。</span>
+        <button id="exit" data-text="exitDemo">退出示範</button>
+      </div>
+      <header class="row">
+        <div class="buttons section-title">
+          <button
+            id="showSidebar"
+            class="rail-switch"
+            aria-controls="sidebar"
+            data-label="showSidebar"
+          ></button>
+          <button
+            id="backThread"
+            class="square"
+            data-label="back"
+            hidden
+          ></button>
+          <h1 id="headline" data-text="home">工作總覽</h1>
+        </div>
+        <div class="buttons">
+          <button
+            id="quickWrite"
+            class="square"
+            data-label="newTask"
+            disabled
+          ></button>
+          <button
+            id="findTask"
+            class="square"
+            data-label="searchLabel"
+            disabled
+          ></button>
+          <button
+            id="refresh"
+            class="square"
+            title="重新整理"
+            data-label="refresh"
+            aria-label="重新整理"
+            disabled
+          ></button>
+          <span id="threadPlan"></span>
+          <button
+            type="button"
+            id="taskMore"
+            class="square"
+            data-label="taskInfo"
+            hidden
+          ></button>
+          <button id="addMachine" class="primary" hidden>
+            <span data-text="newMachine">新增電腦</span>
+          </button>
+        </div>
+      </header>
+      <div id="intro" data-text="loadingDesk">正在載入 MiceCrew…</div>
+      <div id="login"></div>
+      <section id="fileSummary" hidden></section>
+      <section
+        id="pairs"
+        data-label="requests"
+        aria-label="待確認的配對"
+      ></section>
+      <section id="writer" hidden aria-labelledby="greeting">
+        <h2 id="greeting" data-text="greeting"></h2>
+        <div id="composeBox" class="composer">
+          <div id="draftFiles"></div>
+          <details id="schedulePreface" hidden>
+            <summary>
+              <span data-text="schedPrompt"></span>
+              <span data-text="schedulePreview"></span>
+              <span
+                ><span data-text="schedPreviewShort"></span
+                ><span data-text="closePreview"></span
+              ></span>
+            </summary>
+            <div
+              class="prompt-preview"
+              role="region"
+              data-label="schedulePreview"
+              tabindex="0"
+            >
+              <b dir="auto"></b>
+              <p dir="auto"></p>
+            </div>
+          </details>
+          <textarea
+            id="prompt"
+            rows="1"
+            autocomplete="off"
+            data-label="promptLabel"
+          ></textarea>
+          <div class="compose-tools">
+            <div id="moreTools">
+              <button
+                id="composePlus"
+                type="button"
+                class="square"
+                aria-controls="composeMenu"
+                aria-expanded="false"
+                data-label="composeTools"
+              ></button>
+              <div id="composeMenu" hidden>
+                <button id="attach" type="button" hidden>
+                  <span data-text="attach"></span>
+                </button>
+                <button type="button" id="advanced">
+                  <span data-text="advanced"></span>
+                </button>
+              </div>
+            </div>
+            <button
+              id="recipient"
+              type="button"
+              aria-controls="recipientMenu"
+              aria-expanded="false"
+            ></button>
+            <span id="charLimit" hidden></span>
+            <button type="button" id="scheduleDraft"></button>
+            <button
+              type="button"
+              id="stopQuick"
+              data-text="stopUpload"
+              hidden
+            ></button>
+            <button
+              type="button"
+              id="sendQuick"
+              class="send-up"
+              disabled
+            ></button>
+          </div>
+        </div>
+        <div id="draftHint" role="status"></div>
+        <div id="highlights"></div>
+      </section>
+      <section id="thread" hidden aria-labelledby="headline">
+        <div id="transcript"></div>
+        <div id="threadFiles" class="file-center"></div>
+        <div id="threadBottom">
+          <div id="replyBox" class="composer" hidden>
+            <textarea id="quickReply" rows="1" autocomplete="off"></textarea>
+            <button
+              type="button"
+              id="sendReply"
+              class="send-up"
+              disabled
+            ></button>
+          </div>
+          <div id="turnActions"></div>
+        </div>
+      </section>
+      <section id="schedulePage" hidden aria-labelledby="headline"></section>
+      <div id="fleetTools" class="row" hidden></div>
+      <div id="machineResults" hidden></div>
+      <section
+        id="agents"
+        data-label="cards"
+        aria-label="助理分工與最新進度"
+      ></section>
+      <section id="panel" class="panel" aria-labelledby="section">
+        <div class="row toolbar">
+          <div class="buttons">
+            <h2 id="section"></h2>
+            <span id="count" aria-live="polite"></span>
+          </div>
+          <div id="controls" class="buttons"></div>
+        </div>
+        <div id="list"></div>
+      </section>
+      <footer id="foot"></footer>
+    </main>
+    <div id="recipientMenu" role="group" data-label="chooseTarget" hidden></div>
+    <dialog id="dlg" aria-labelledby="head">
+      <div class="row dialog-top">
+        <h2 id="head"></h2>
+        <button
+          id="close"
+          class="square"
+          data-label="close"
+          aria-label="關閉"
+        ></button>
+      </div>
+      <section id="content"></section>
+      <div id="warning" role="alert"></div>
+    </dialog>
+    <div id="error" role="status"></div>
+    <template id="blank-art">
+      <svg class="blank-art" viewBox="0 0 164 114" aria-hidden="true">
+        <defs>
+          <linearGradient id="paper" x1="0" y1="0" x2="0.4" y2="1">
+            <stop stop-color="#fff" />
+            <stop offset="1" stop-color="#e4f3ec" />
+          </linearGradient>
+          <linearGradient id="check" x1="0" y1="0" x2="1" y2="1">
+            <stop stop-color="#5eb198" />
+            <stop offset="1" stop-color="#20745e" />
+          </linearGradient>
+        </defs>
+        <ellipse cx="81" cy="61" rx="77" ry="42" opacity=".1" fill="#78b39e" />
+        <g transform="rotate(-13 70 64)">
+          <rect x="43" y="19" width="66" height="82" rx="11" fill="#a2d4c2" />
+          <path d="M44 38h65" stroke="#87c2b0" stroke-width="2" />
+        </g>
+        <g transform="rotate(9 87 52)">
+          <rect x="54" y="10" width="67" height="86" rx="11" fill="#b2d3c7" />
+          <rect
+            x="54"
+            y="7"
+            width="67"
+            height="86"
+            rx="11"
+            fill="url(#paper)"
+            stroke="#b1d6c9"
+            stroke-width="1.5"
+          />
+          <path d="M68 25h23" stroke="#42977e" stroke-width="5" />
+          <path
+            d="M81 42h24M81 57h24M81 72h14"
+            stroke="#bddbd0"
+            stroke-width="4"
+          />
+          <path
+            d="m66 41 3 3 5-6m-8 18 3 3 5-6"
+            stroke="#55a48c"
+            stroke-width="2.6"
+            fill="none"
+          />
+          <rect
+            x="67"
+            y="69"
+            width="6"
+            height="6"
+            rx="2"
+            stroke="#a2d4c2"
+            stroke-width="2"
+            fill="none"
+          />
+        </g>
+        <circle
+          cx="117"
+          cy="82"
+          r="19"
+          fill="url(#check)"
+          stroke="#f3fbf6"
+          stroke-width="3"
+        />
+        <path
+          d="m109 82 5 5 10-11"
+          stroke="#fff"
+          stroke-width="3.5"
+          fill="none"
+        />
+        <path
+          d="m28 18 2 7 7 2-7 2-2 7-2-7-7-2 7-2zM142 42l1.5 5 5 1.5-5 1.5-1.5 5-1.5-5-5-1.5 5-1.5z"
+          fill="#70ae98"
+        />
+        <circle cx="21" cy="72" r="3" fill="#80d7c1" />
+      </svg>
+    </template>
+  </body>
+</html>

@@ -1,0 +1,31 @@
+{
+  "name": "micecrew",
+  "version": "0.14.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "devDependencies": {
+    "wrangler": "4.177.0",
+    "miniflare": "5.20261217.1"
+  },
+  "dependencies": {
+    "jose": "6.3.1",
+    "standardwebhooks": "1.4.2"
+  },
+  "scripts": {
+    "bootstrap": "node scripts/bootstrap.mjs",
+    "start": "node local.mjs",
+    "build": "node scripts/build.mjs",
+    "test": "npm run build && node --test test/*.test.mjs desktop/local.test.mjs dispatch/local.test.mjs",
+    "test:local": "node --test test/mac.test.mjs test/platform.test.mjs test/i18n.test.mjs desktop/local.test.mjs",
+    "test:ui": "./desktop/build.sh && ./MiceCrew.app/Contents/MacOS/MiceCrew --verify-ui && ./MiceCrew.app/Contents/MacOS/MiceCrew --verify-ui --english",
+    "plan": "node provision.mjs --plan",
+    "verify:cloud": "node provision.mjs --verify",
+    "mcp:config": "node scripts/mcp-config.mjs",
+    "check:release": "node scripts/check-release.mjs"
+  },
+  "description": "Manage your AI assistants from Windows or macOS with an optional self-hosted Cloudflare Worker.",
+  "license": "MIT"
+}
