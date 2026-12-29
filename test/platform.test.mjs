@@ -178,6 +178,23 @@ test(
       };
       const api = u.origin + "/api";
       if (entry === "local.mjs") {
+        // The browser needs the same search and opening assets without a Mac build.
+        for (const [file, type] of [
+          ["micecrew.svg", "image/svg+xml"],
+          ["search.css", "text/css"],
+          ["search.js", "text/javascript"],
+          ["opening.js", "text/javascript"],
+          ["es.js", "text/javascript"],
+          ["zh-Hans.js", "text/javascript"],
+        ]) {
+          const asset = await fetch(u.origin + "/" + file);
+          assert.equal(asset.status, 200, file);
+          assert.equal(asset.headers.get("content-type").split(";")[0], type);
+          assert.equal(
+            await asset.text(),
+            readFileSync("public/" + file, "utf8"),
+          );
+        }
         const save = await fetch(api, {
           method: "POST",
           headers,

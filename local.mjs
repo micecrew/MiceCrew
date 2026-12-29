@@ -288,6 +288,10 @@ export async function launch({
     const file = new Map([
       ["/", ["index.html", "text/html"]],
       ["/icon.png", ["icon.png", "image/png"]],
+      ["/micecrew.svg", ["micecrew.svg", "image/svg+xml"]],
+      ["/search.js", ["search.js", "text/javascript"]],
+      ["/search.css", ["search.css", "text/css"]],
+      ["/opening.js", ["opening.js", "text/javascript"]],
       ["/schedules.js", ["schedules.js", "text/javascript"]],
       ["/schedules.css", ["schedules.css", "text/css"]],
       ["/board.css", ["board.css", "text/css"]],

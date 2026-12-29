@@ -4,10 +4,19 @@ const spanish = {
     schedules: "Rutinas",
     schedule: "Programar",
     composeTools: "Archivos y opciones de la tarea",
-    nextTask: "Nueva tarea para {name}",
-    separateTask:
-      "Inicia otra tarea en este equipo sin incluir la conversación.",
+    newChat: "Nuevo chat",
+    sideSearch: "Buscar",
+    sideFiles: "Archivos",
+    sideTasks: "Tareas",
+    sideGroup: "Agrupar por",
+    sideManage: "Gestionar",
+    pairedComputers: "Equipos vinculados",
+    moreRecents: "Ver más",
+    fewerRecents: "Ver menos",
     scheduleRequest: "Solicitar una rutina",
+    requestFromAI: "Pedir a la IA que programe",
+    scheduleWithFiles:
+      "Añade la solicitud y vuelve al borrador. Al enviar la tarea, se enviarán también los archivos y la solicitud. Espera a que la IA confirme la rutina.",
     markTask: "Marcar tarea existente",
     markSchedule: "Marcar rutina",
     editMark: "Editar marca local",
@@ -94,7 +103,6 @@ const spanish = {
     schedTask: "Tarea",
     schedPlan: "Rutina solicitada",
     schedNew: "Nueva solicitud de rutina",
-    schedKeep: "Volver al borrador",
     schedShow: "Detalles de la rutina",
     schedOwnerMark: "Añadir marca local",
     schedTabMark: "Marcar en esta pestaña",
@@ -117,10 +125,24 @@ const spanish = {
     promptSimple: "Describe la tarea",
     promptLocal: "Escribe una tarea para guardarla en este equipo",
     recents: "Recientes",
+    recentRuns: "{n} ejecuciones",
+    recentRunLabel:
+      "{title}, {n} ejecuciones completadas y cargadas. Ver rutina",
+    runHistoryLink: "Ver el historial de esta rutina",
+    runContext: "Resultado de una rutina",
     jumpTo: "Elegir equipo",
+    dispatchRecipient: "Asignar a",
     quickSend: "Enviar a {name} (Intro)",
     quickSave: "Guardar localmente (Intro)",
     quickReply: "Responder a {name}…",
+    followUp: "Continuar con {name}…",
+    memoryHint: "La IA puede olvidar mensajes anteriores",
+    memoryHelp:
+      "El asistente recibe la tarea, su última actualización y tu nuevo mensaje. Repite los detalles importantes si hace falta.",
+    followUpKey: "Al enviar un mensaje se reabrirá esta tarea.",
+    sendingReply: "Enviando…",
+    checkUnsent:
+      "Los mensajes sin confirmar volvieron al cuadro de texto. Revisa la conversación antes de reenviarlos.",
     replyKey: "Intro para enviar y Mayús+Intro para cambiar de línea",
     localKey:
       "Intro para guardar en este equipo y Mayús+Intro para cambiar de línea",
@@ -160,7 +182,6 @@ const spanish = {
     hideSidebar: "Ocultar barra lateral",
     showSidebar: "Mostrar barra lateral",
     extras: "Ajustes y demo",
-    syncSettings: "Ajustes de sincronización",
     synced: "Actualizado {time}",
     activity: "Actividad",
     homeView: "Vista general",
@@ -198,8 +219,62 @@ const spanish = {
     moreTargets: "Mostrar otros equipos ({n})",
     noReadyTargets:
       "No hay equipos vinculados. Muestra otros equipos para preparar una tarea.",
-    manageOtherGrants: "Vincular o reconectar ({n})",
-    hideOtherGrants: "Ocultar otros equipos",
+    newConnection: "Nueva conexión",
+    pairStepOpen: "Permitir vinculación",
+    pairStepConnect: "Conectar en la app",
+    pairFirst: "Permite la vinculación antes de pulsar Connect",
+    pairFirstHelp:
+      "Pulsa primero el botón de abajo. Después añade un conector o pulsa Connect en {app}. El código aparecerá aquí.",
+    pairOneAccount:
+      "Vincula una cuenta por plataforma a la vez. Comprueba qué cuenta recibirá las tareas.",
+    pairContinue: "Continuar la vinculación de {name}",
+    pairConnectNow: "Pulsa Connect en {app} ahora",
+    pairGrokHelp:
+      "Pega las instrucciones en Grok Bot o añade un MCP remoto con la URL de abajo. Al pulsar Connect aparecerá el código aquí.",
+    pairAppHelp:
+      "Si ya tienes un conector, úsalo. Si no, añade un MCP remoto en {app} con esta URL y el registro dinámico de OAuth (DCR).",
+    pairCopyURL: "Copiar URL",
+    pairCopyPrompt: "Copiar instrucciones de configuración",
+    pairGrokOverview:
+      "Al vincularse, Grok podrá consultar tareas y comunicar resultados. Para recibir avisos al instante, configura después un webhook opcional. Solo ese paso requiere una URL y una clave.",
+    pairRetryHelp:
+      "¿Ya pulsaste Connect? Si la página de autorización te pidió que permitieras la vinculación, vuelve allí e inténtalo de nuevo.",
+    closePairing: "Detener vinculación",
+    pairAuto: "Comprobando · Tiempo restante",
+    pairCheckNow: "¿Coincide este código con el de la página de autorización?",
+    pairCallback: "Ver URL de retorno",
+    pairDeny: "Rechazar",
+    pairFinishing: "Finalizando la autorización",
+    pairKeepPage:
+      "Código confirmado. Deja abierta la página de autorización de {app}. Este panel se actualizará al establecerse la conexión.",
+    pairComplete: "Conexión con {name} establecida",
+    pairDoneHelp:
+      "Este equipo ya puede consultar sus tareas e informar de los resultados.",
+    pairNotifyNext:
+      "Para empezar automáticamente, configura avisos o consultas periódicas de la bandeja.",
+    pairManage: "Gestionar conexión",
+    pairSetHook: "Configurar avisos",
+    pairLater: "Configurar después",
+    hookOptional: "Avisos al instante (opcional)",
+    instantNotice: "Avisos al instante",
+    autoPickup: "Recogida automática",
+    hookOff: "Sin configurar",
+    hookOn: "Configurado",
+    hookEdit: "Actualizar URL y clave del webhook",
+    hookSaved:
+      "MiceCrew avisará a Grok de las tareas y respuestas nuevas. Abre la tarea para comprobar si Grok la ha aceptado.",
+    hookSetupTitle: "Crear una rutina en Grok",
+    hookSetupBody:
+      "Pega las instrucciones en el Grok Bot vinculado para configurar una rutina con webhook. Reutiliza la de esta conexión si ya existe.",
+    hookFieldsTitle: "Copia ambos valores de la misma rutina",
+    hookFieldsHelp:
+      "La URL identifica la rutina y la clave autentica los avisos a Grok. Introduce ambas abajo. No compartas la clave en el chat.",
+    hookUpdateHint:
+      "Si cambias de rutina o renuevas la clave, copia los dos valores de la misma rutina. Deja los campos vacíos para conservar la configuración actual.",
+    hookRemoveConfirm:
+      "¿Dejar de avisar a este Grok Bot? Seguirá vinculado y podrá consultar tareas y comunicar resultados.",
+    pairEnded: "La vinculación ha caducado. Vuelve a permitirla.",
+    pairTimedOut: "Caducado",
     pairNotice: "Vínculos pendientes · {n}",
     files: "Archivos y resultados",
     attachments: "Archivos de la tarea",
@@ -253,6 +328,8 @@ const spanish = {
     savedHelp:
       "Solo se muestran las descargas confirmadas en esta sesión. Los archivos se conservan en local-data/results/ del proyecto al cerrar la sesión o la aplicación.",
     noMatchingFiles: "No hay archivos que coincidan",
+    matchesOtherTab: "Coincidencias en otras pestañas",
+    showFileTab: "Ver {tab} · {n}",
     noInputs: "Sin archivos de entrada",
     noSaved: "No has guardado resultados en esta sesión",
     invalidSize: "Elige un archivo con contenido de hasta {n}.",
@@ -267,7 +344,7 @@ const spanish = {
       "La carga requiere {need} y quedan {left}. Quita archivos o espera a que se libere espacio.",
     beforeSend: "Los archivos permanecen en este equipo hasta que confirmes.",
     localFileHelp:
-      "Si habilitas archivos en la nube, verás «Archivos y resultados» (⌘6) en el menú lateral. Puedes adjuntar archivos a las tareas de equipos vinculados. Los resultados se guardan cuando eliges descargarlos.",
+      "Si tu espacio admite archivos, verás Archivos (⌘6) en la barra lateral. Puedes adjuntar archivos a las tareas de equipos vinculados. Los resultados se guardan cuando eliges descargarlos.",
     stopUpload: "Cancelar carga",
     retryFiles: "Reintentar envío",
     selectedDraft:
@@ -305,8 +382,13 @@ const spanish = {
     allProjects: "Todos los proyectos",
     clearFilters: "Quitar filtros",
     overviewMachines: "Directorio",
-    machinesHint: "Cada equipo tiene su propia función, tareas y conexión.",
-    machineCount: "Activos · {n}",
+    otherComputers: "Otros equipos ({n})",
+    linkSettings: "Conexión",
+    linkDevice: "Vincular",
+    resumeLink: "Continuar vinculación",
+    syncEnabled: "Sincronización activa",
+    syncDisabled: "Sincronización inactiva",
+    machineCount: "Equipos · {n}",
     archivedCount: "Archivados · {n}",
     archived: "Archivado",
     archiveMachine: "Archivar equipo",
@@ -342,7 +424,8 @@ const spanish = {
       "Solo se enviarán el ID, la plataforma y el nombre. Las funciones, proyectos y tareas locales se quedan en tu equipo. Vincula el equipo después de registrarlo.",
     renameHelp:
       "Cambiar el nombre en la nube de «{before}» a «{after}». Las funciones y proyectos se quedan en tu equipo.",
-    registered: "Equipo registrado. Abre «Conexiones» para vincularlo.",
+    registered:
+      "Equipo registrado. En Equipos, pulsa Vincular junto al equipo.",
     renameSent: "Nombre actualizado en la nube",
     samePlatformBusy:
       "Hay una vinculación abierta para {name} en esta plataforma. Termínala o ciérrala primero.",
@@ -390,6 +473,10 @@ const spanish = {
     cancelled: "Cancelada",
     home: "Resumen",
     inbox: "Requiere atención",
+    attentionTasks: "Pendientes · {n}",
+    attentionFiles: "Descargas · {n}",
+    attentionExpiry: "Caducan en 24 h · {n}",
+    attentionPlans: "Alertas de rutinas · {n}",
     board: "Tablero",
     history: "Historial",
     backlog: "Por hacer y en cola",
@@ -447,7 +534,6 @@ const spanish = {
     retry: "Reintentar",
     pairRequest: "{name} solicita vincularse · {code}",
     compareCode: "Comprobar código",
-    approveTitle: "¿Permitir el acceso a las tareas de este asistente?",
     checkBoth:
       "Acepta solo si acabas de iniciar la vinculación y ambos códigos coinciden. Esta conexión permite leer, aceptar y actualizar las tareas del asistente.",
     codesMatch: "Los códigos coinciden. Permitir acceso",
@@ -634,13 +720,17 @@ const spanish = {
     cancelHelp:
       "Cerrar esta tarea no deshace las acciones anteriores. Puede que tengas que detener el trabajo en la aplicación original. ¿Continuar?",
     museSetup:
-      "Pide a Muse que añada un conector personalizado con MCP remoto y OAuth. Programa consultas periódicas de tareas, por ejemplo cada 30 minutos.",
+      "Para recoger tareas automáticamente, pide a Muse que consulte MiceCrew periódicamente, por ejemplo cada 30 minutos.",
     duetSetup:
-      "Añade un conector personalizado en Claude con registro dinámico de clientes OAuth (DCR). Pide a Duet que consulte las tareas cada hora. Confirma los permisos en Duet.",
+      "Pide a Duet que consulte MiceCrew periódicamente, por ejemplo cada hora. Confirma los permisos en Duet cuando te lo pida.",
     grokSetup:
-      "Añade un MCP personalizado en Grok Bot. Configura una Webhook Routine para consultar las tareas con cada evento. Introduce su URL y clave abajo o programa consultas periódicas.",
+      "Grok puede consultar la bandeja por MCP. Añade un webhook para avisarle al asignar una tarea. Omite este paso si la consulta es manual o periódica.",
+    pairHookCopy: "Copiar solicitud de rutina",
+    hookRuleCopy: "Copiar instrucciones de la rutina",
+    hookRuleHelp:
+      "Para actualizar la rutina, pega las instrucciones en su mensaje de configuración. Conserva la URL y la clave actuales.",
     dotSetup:
-      "En ChatGPT web, añade un MCP remoto en Plugins con registro dinámico de clientes OAuth (DCR). Pide a Dot que se suscriba a task.ready o programa consultas periódicas si no hay eventos.",
+      "Pide a Dot que se suscriba a task.ready y consulte las tareas con cada aviso. Si no admite eventos, programa consultas periódicas.",
     exitForSetup:
       "Vuelve a tu espacio de trabajo para gestionar las conexiones.",
     connections: "Conexiones",
@@ -660,14 +750,10 @@ const spanish = {
     sessionHelp:
       "Sesión válida hasta {time}. Al cerrarla podrás seguir viendo las tareas locales.",
     signedIn: "Sesión iniciada con Cloudflare Access.",
-    pairHelp:
-      "Elige un equipo, activa la vinculación durante 10 minutos, añade la URL de MCP en la aplicación y compara los códigos.",
     noAddress: "URL de conexión no disponible. Actualiza MiceCrew.",
-    noMcp: "Sin URL de MCP",
     lastContact: "Último contacto {time}",
     hookEnabled: "Avisos activados",
     revokeFirst: "Revoca el acceso caducado antes de iniciar otra vinculación.",
-    pairingUntil: "Disponible hasta {time} · Cerrar vinculación",
     openPairing: "Permitir vinculación durante 10 minutos",
     syncExisting: "Sincronizar tareas y rutinas existentes",
     syncFor: "Sincronizar tareas y rutinas existentes de {name}",
@@ -681,15 +767,18 @@ const spanish = {
     syncScope:
       "Al desactivar la sincronización se conservan los informes anteriores y las tareas asignadas aquí siguen igual.",
     saveGrok: "Guardar avisos de Grok",
-    routineUrl: "URL oficial de la rutina",
-    hookKey: "Clave de webhook (sin Bearer)",
+    routineUrl: "URL del webhook de la rutina",
+    hookKey: "Clave del webhook",
     hookHelp:
-      "La URL de retorno y la clave se cifran antes de guardarlas en D1.",
+      "La URL y la clave se guardan cifradas. Los avisos solo incluyen el evento, el ID de tarea y la versión. Grok consulta los detalles por MCP.",
     removeHook: "Eliminar avisos",
     revoke: "Revocar acceso",
     confirmRevoke:
       "¿Desconectar este asistente y eliminar sus ajustes de avisos?",
+    copyCommon: "Copiar instrucciones",
     commonRules: "Instrucciones para todos los asistentes",
+    instructions:
+      "MCP ya indica cómo consultar, aceptar y comunicar tareas. Copia las instrucciones en inglés si quieres añadirlas a una rutina de la app original.",
     appName: "MiceCrew",
     workspace: "Espacio de trabajo",
     myAgents: "Mis equipos",
@@ -697,13 +786,32 @@ const spanish = {
     sampleNotice: "Tareas y conexiones de ejemplo. Solo lectura.",
     exitDemo: "Salir de la demo",
     search: "Buscar tareas e historial",
+    workspaceFind: "Buscar en el espacio",
+    workspaceHint: "Buscar tareas, archivos, rutinas o equipos",
+    searchHistory: "Buscar en el historial",
+    findAll: "Todo",
+    findTasks: "Tareas",
+    findFiles: "Archivos",
+    findSchedules: "Rutinas",
+    findMachines: "Equipos",
+    findEvents: "Historial",
+    findRecent: "Tareas recientes",
+    findNothing: "Sin coincidencias",
+    findTry: "Prueba con otro término o categoría.",
+    findBlank: "Prueba con el nombre de un equipo, una tarea o un archivo.",
+    findMore: "Ver más resultados",
+    findCount: "{n} resultados",
+    findKeys: "↑↓ Elegir　↵ Abrir",
+    findLimit: "Solo se busca en elementos cargados",
+    findOpenTask: "Ver tarea relacionada",
+    findGoAll: "Buscar en todas las categorías",
+    findStale: "Este elemento ha cambiado. Vuelve a buscarlo.",
     searchLabel: "Buscar en todas las tareas y el historial",
     refresh: "Actualizar",
     loadingDesk: "Cargando MiceCrew…",
     requests: "Solicitudes de vinculación",
     cards: "Funciones y progreso de los asistentes",
     close: "Cerrar",
-    language: "Idioma",
     createEvent: "Tarea creada",
     reopenEvent: "Tarea reabierta",
     replyEvent: "Respuesta enviada",
@@ -745,10 +853,37 @@ const spanish = {
     planAlerts: "Rutinas que requieren atención · {n}",
     planSkip: "Ejecución omitida",
     planEdit: "Editar rutina",
-    planDevice: "Equipo",
+    planDevice: "Asignar a",
+    planMonitorDevice: "Informes de",
+    planByDesk: "Programar en MiceCrew",
+    planByApp: "Programar con la IA en su app",
+    planByReport: "Seguir una rutina existente",
+    planDeskInfo:
+      "Envía una tarea en cada ejecución, incluso con el equipo apagado.",
+    planAppInfo:
+      "Envía una solicitud. La IA confirma la rutina e informa de cada ejecución.",
+    planReportInfo:
+      "La rutina sigue en su app. Recibe avisos si falta un informe.",
+    planSwitchMode: "Cambiar",
+    planAtTime: "Cuándo",
+    planReportTime: "Informe previsto",
+    planLocalTime: "Zona horaria del equipo · {zone}",
     planMode: "Modo de ejecución",
     planDispatch: "Envío automático",
     planMonitor: "Solo seguimiento",
+    planNative: "Programar en la app y recibir informes",
+    planNativeNote:
+      "Envía una solicitud de configuración. La rutina aparecerá cuando la IA confirme el registro.",
+    planNativePrompt: "Ver tarea e instrucciones de MCP en inglés",
+    planNativeSend: "Enviar solicitud de rutina",
+    planNativeShifted:
+      "La hora de inicio ya pasó. Revisa la vista previa actualizada antes de enviar.",
+    planNativePreview:
+      "{name} · Inicio a las {time}. Ejecutar e informar {repeat}.",
+    planNativeAuth:
+      "Vincula este equipo y activa «Sincronizar tareas y rutinas existentes» en Conexiones.",
+    planNativePending:
+      "Solicitud enviada. La rutina aparecerá cuando la IA la registre.",
     planDispatchNote:
       "MiceCrew envía tareas aunque tu equipo esté apagado. Si ya se ejecutan en otra aplicación, elige «Solo seguimiento».",
     planMonitorNote:
@@ -760,8 +895,11 @@ const spanish = {
     planPoll:
       "Este equipo no tiene avisos de activación. Pide a la IA que consulte la bandeja con frecuencia.",
     planTitle: "Nombre",
-    planText: "¿Qué debe hacer la IA en cada ejecución?",
+    planText: "¿Qué quieres que haga la IA?",
     planFreq: "Repetir",
+    planDifferent:
+      "Escribiste «{phrase}». La configuración actual es {current}.",
+    planUseFrequency: "Usar {value}",
     planEveryM: "Cada {n} min",
     planEveryH: "Cada {n} horas",
     planHourly: "Cada hora",
@@ -811,7 +949,7 @@ const spanish = {
       "Aquí se guardan las solicitudes a la IA, sus informes y tus notas. MiceCrew no envía tareas a partir de estos registros.",
     planExpected: "¿Qué rutina quieres seguir?",
     planExpectedHint: "Describe la rutina para reconocerla más adelante",
-    planStartDispatch: "Programar tarea",
+    planStartDispatch: "Crear rutina",
     planStartMonitor: "Seguir informes",
     planPauseAuto: "Pausar envíos",
     planResumeAuto: "Reanudar envíos",

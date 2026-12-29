@@ -1,8 +1,10 @@
 # Connect a bot · 配對與驗收
 
-In **Connections**, register a computer and open pairing for that computer only. In the intended assistant account, add the displayed remote MCP URL using OAuth with dynamic client registration. The connection window is ten minutes. Compare both five-minute codes before approving. Pair one account at a time, especially when two computers share a provider.
+Open **Computers**, register a computer and select **Pair**. Allow pairing for that computer before choosing **Connect** in the assistant app. If you started too early, use the retry link on the authorization page. Leave the page open until authorization finishes. In the intended assistant account, add the displayed remote MCP URL using OAuth with dynamic client registration. The connection window is ten minutes. Compare both five-minute codes before approving. Pair one account at a time, especially when two computers share a provider.
 
 Send one harmless task asking for only **MICE-OK**. Ask that assistant to check its inbox, claim the task and report. Check the computer name and result on the board. Check other accounts for isolation. Only then test automatic pickup separately using supported events or a scheduled inbox check. A green dot shows authorization, not a running assistant. Disconnect unused computers and stop routines in their original apps.
+
+For Grok Bot, pairing enables inbox checks. Open the computer’s connection settings to set up optional instant notifications. Reuse the matching webhook routine, copy the URL and key from that same routine into MiceCrew, and keep both out of chat. A notification carries only the event, task ID and version. Check the task for actual pickup.
 
 The four platform profiles are integration targets. Availability depends on each account, callback URL and client capabilities. This build has not been tested end to end with four live platforms. Never broaden the callback allowlist just to connect a client.
 
@@ -15,13 +17,13 @@ The four platform profiles are integration targets. Availability depends on each
 
 ## 配對與首次測試
 
-看板上的「連線與權限」會顯示專屬 MCP 網址。先選一位助理並開放配對 10 分鐘，到該助理原 App 新增 Remote MCP，選 OAuth、自動註冊（DCR）。只有自己剛發起連線且兩邊的配對碼完全相同才按確認，配對碼 5 分鐘有效。每台電腦只配一個帳號，同平台可新增多台。實際回呼網址、帳號政策或方案如有差異可能需要調整。請勿為了相容性放行任意回呼網址。
+在「電腦管理」選擇目標電腦，按「配對」並開放配對 10 分鐘，到該助理原 App 新增 Remote MCP，選 OAuth、自動註冊（DCR）。若提早按了 Connect，開放配對後可回授權頁按「已開放，重試連線」。請保留授權頁到配對完成。只有自己剛發起連線且兩邊的配對碼完全相同才按確認，配對碼 5 分鐘有效。每台電腦只配一個帳號，同平台可新增多台。實際回呼網址、帳號政策或方案如有差異可能需要調整。請勿為了相容性放行任意回呼網址。
 
 目前程式內有 Meta Muse、Claude Duet、Grok Bot 和 ChatGPT Dot 的設定。請先確認所用帳號可新增自訂 Remote MCP、使用符合允許清單的 OAuth 回呼，並能主動查收或設定通知。功能會受平台、帳號和地區限制。這些是相容性目標，本版未在四家正式帳號逐一驗收。
 
 先測主動查收。從工作台派「Report only MICE-OK. Do not use other services or files.」，到剛配對的助理請它查收、接單並回報。確認結果與電腦名稱正確，再依平台能力啟用通知或定期查收。有支援的 Grok Routine 可在工作台填入對應的 Webhook 資訊，請勿貼到聊天或公開回報。排程只會建立任務，無法保證原 App 立刻喚醒。
 
-共同指令在「連線與權限」內。助理使用 `inbox`、`claim`、`report` 處理自己的任務。附件傳輸見 [附件說明](../ATTACHMENTS.md)。要同步原 App 已存在的工作，請在「連線與權限」或「⋯ → 同步設定」為該台電腦開啟「同步既有任務與排程」，再請助理用 `track_existing` 及固定代號更新。只有助理看得到且實際回報的內容會出現。撤回任務無法強制中止原 App 已在執行的動作。解除配對後如要停止排程，請一併停用原 App 的例行工作。
+共同指令在該台電腦的連線設定內。助理使用 `inbox`、`claim`、`report` 處理自己的任務。附件傳輸見 [附件說明](../ATTACHMENTS.md)。要同步原 App 已存在的工作，請在「電腦管理」選擇該台電腦並開啟「同步既有任務與排程」，再請助理用 `track_existing` 及固定代號更新。只有助理看得到且實際回報的內容會出現。撤回任務無法強制中止原 App 已在執行的動作。解除配對後如要停止排程，請一併停用原 App 的例行工作。
 
 ### Dot 驗收
 

@@ -32,7 +32,79 @@ async function verifyDesk() {
         (one(".file-notice")?.textContent || ""),
     );
   };
+  // Exercise the packaged, isolated script in WebKit with the real page zoom.
+  const opening = one("#mc-opening");
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    expect(!opening, "Reduced motion skips the opening");
+  } else {
+    const canvas = opening?.querySelector("canvas");
+    expect(
+      opening?.getAttribute("aria-label") ===
+        copy("略過 MiceCrew 開場動畫", "Skip MiceCrew intro") &&
+        canvas?.width > 0 && canvas.height > 0 &&
+        getComputedStyle(opening).position === "fixed",
+      "Packaged Solo OFF opening with localized skip action",
+    );
+    const bounds = opening.getBoundingClientRect();
+    expect(
+      Math.abs(bounds.width - innerWidth) < 2 &&
+        Math.abs(bounds.height - innerHeight) < 2,
+      "Opening fills the window at the saved zoom",
+    );
+    if (initial === "en") {
+      const esc = new KeyboardEvent("keydown", {
+        key: "Escape", bubbles: true, cancelable: true,
+      });
+      document.dispatchEvent(esc);
+      expect(esc.defaultPrevented && !opening.isConnected, "Esc skips only the opening");
+    } else {
+      const before = performance.now();
+      // Background WebKit throttles polling timers. Check the actual DOM
+      // removal so a delayed poll cannot miss the 2.8-second transition.
+      await new Promise((resolve, reject) => {
+        const observer = new MutationObserver(() => {
+          if (opening.isConnected) return;
+          observer.disconnect();
+          clearTimeout(timeout);
+          resolve();
+        });
+        const timeout = setTimeout(() => {
+          observer.disconnect();
+          reject(Error("Opening did not finish"));
+        }, 5000);
+        observer.observe(document.body, { childList: true });
+      });
+      expect(performance.now() - before > 1900, "Opening stopped before the logo");
+    }
+  }
+  for (const text of [
+    assistantText.setup("https://example.invalid/mcp"),
+    assistantText.common,
+    assistantText.routine,
+    grokRunRule,
+    reportingInstructions("demo", true),
+    reportingInstructions("demo", false),
+    deploymentPrompt,
+  ]) {
+    expect(!/\p{Script=Han}/u.test(text), "Assistant instructions are in English");
+  }
+  expect(
+    assistantText.routine.includes(grokRunRule) &&
+      grokRunRule.includes("task_id") && !grokRunRule.includes("create one") &&
+      assistantText.routine.includes("Never request or print") &&
+      assistantText.setup("https://example.invalid/mcp").includes("without claiming"),
+    "Setup is read-only and routine secrets stay out of chat",
+  );
   const checkBrand = () => {
+    expect(!one("#mc-opening"), "Opening must not repeat on language change");
+    const logo = one(".brand #logo");
+    expect(
+      logo?.complete &&
+        logo.naturalWidth > 0 &&
+        logo.naturalHeight === logo.naturalWidth &&
+        logo.src === one('link[rel="icon"]')?.href,
+      "Sidebar icon loaded and matches the favicon",
+    );
     expect(
       document.title === "MiceCrew" &&
         one(".brand [data-text=appName]")?.textContent === document.title,
@@ -40,17 +112,51 @@ async function verifyDesk() {
     );
   };
   checkBrand();
+  expect(
+    preferredLanguage("en-GB") === "en" &&
+      preferredLanguage("zh-Hant-TW") === "zh-Hant" &&
+      preferredLanguage("zh-CN") === "zh-Hans" &&
+      preferredLanguage("es-MX") === "es" &&
+      preferredLanguage("fr-FR") === "en",
+    "First recognized language or explicit preference",
+  );
   const switchTo = (language) => {
-    const picker = one("#language");
-    picker.value = language;
-    picker.dispatchEvent(new Event("change"));
+    const option = one('#language button[lang="' + language + '"]');
+    option.click();
     checkBrand();
     expect(
-      document.documentElement.lang === language,
+      document.documentElement.lang === language &&
+        option.getAttribute("aria-pressed") === "true" &&
+        all('#language [aria-pressed="true"]').length === 1 &&
+        all("#language button").every((b) =>
+          (getComputedStyle(b.querySelector("svg")).display !== "none") === (b === option)
+        ) &&
+        !one("#extras").open,
       "Switch language to " + language,
     );
   };
-  const navigate = (key) => one('[data-page="' + key + '"]').click();
+  const navigate = (key) => {
+    const button = one('[data-page="' + key + '"]');
+    if (button.closest("#taskLinks[hidden]")) one("#foldTasks").click();
+    button.click();
+  };
+  const manageFromSettings = () => {
+    one("#extras summary").click();
+    const link = one("#extras [data-page=machines]");
+    expect(
+      link?.offsetWidth > 0 && link.textContent.trim() === tr("machines") &&
+        link.getAttribute("aria-keyshortcuts") === "Meta+5",
+      "Localized Computers shortcut in bottom-left settings",
+    );
+    link.click();
+    expect(
+      !one("#extras").open && !dlg.open && page === "machines" &&
+        one("#list.directory") && one("#headline").textContent === tr("machines") &&
+        one('#extras [data-page=machines][aria-current="page"]') &&
+        one('.side-scroll [data-page=machines][aria-current="page"]'),
+      "Both shortcuts and Command-5 share the directory",
+    );
+  };
   const search = (value) => {
     one("#query").value = value;
     one("#query").dispatchEvent(new Event("input"));
@@ -74,6 +180,15 @@ async function verifyDesk() {
     "Local compose without cloud access",
   );
   const prompt = one("#prompt");
+  one("#searchWorkspace").click();
+  expect(
+    dlg.open &&
+      one("#workspaceInput") &&
+      !one('.find-types [data-kind="files"]:not([hidden])') &&
+      one(".find-foot").textContent.includes(tr("localMode")),
+    "Local search stays local",
+  );
+  one("#close").click();
   function sizeDraft(value) {
     prompt.value = value;
     prompt.dispatchEvent(new Event("input"));
@@ -105,7 +220,19 @@ async function verifyDesk() {
       prompt.scrollWidth <= prompt.clientWidth + 1,
     "Clearing the draft restores a clean composer",
   );
+  expect(
+    one("#taskLinks").hidden && !one("#people").hidden &&
+      all("#taskLinks [data-page]").map((b) => b.dataset.page).join() === "home,board,history" &&
+      one("#tabs [data-page=machines]") && !one("#tabs [data-page=files]"),
+    "Compact navigation with a direct Computers link before pairing",
+  );
   navigate("home");
+  expect(
+    one("#foldTasks").getAttribute("aria-expanded") === "true" &&
+      one('#taskLinks [aria-current="page"]').dataset.page === "home",
+    "Overview opens from the disclosed task group",
+  );
+  one("#foldTasks").click();
   await until(
     () =>
       one("#sync").textContent === copy("本機模式", "Local mode") &&
@@ -123,15 +250,31 @@ async function verifyDesk() {
   );
   one("#showSidebar").click();
   expect(!document.body.classList.contains("collapsed"), "Restore sidebar");
+  const languages = all("#language button");
+  expect(
+    !one("#extras").open && languages.length === 4 &&
+      languages.map((b) => b.textContent.trim()).join("/") === "繁體中文/简体中文/English/Español" &&
+      languages.every((b) => {
+        const rect = b.getBoundingClientRect();
+        return rect.width > 0 && rect.bottom <= innerHeight + 1 &&
+          b.scrollWidth <= b.clientWidth + 1 &&
+          b.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+      }) &&
+      one('#language [aria-pressed="true"]').lang === initial,
+    "All four language names are visible and clickable without opening settings",
+  );
   one("#extras summary").click();
   expect(
-    one("#extras").open && one("#language").getBoundingClientRect().width > 0,
-    "Language menu",
+    one("#extras").open && !one("#extras #language") && one("#language").offsetWidth > 0,
+    "Language choices remain visible below settings",
   );
   one("#extras").dispatchEvent(
     new KeyboardEvent("keydown", { bubbles: true, key: "Escape" }),
   );
   expect(!one("#extras").open, "Escape dismisses menu");
+  one("#extras summary").click();
+  switchTo(initial === "en" ? "zh-Hant" : "en");
+  switchTo(initial);
   one(".local-cards").click();
   expect(
     all(".agent .person").length === 4 &&
@@ -143,36 +286,36 @@ async function verifyDesk() {
     one("#headline").textContent === copy("工作總覽", "Overview"),
     "Initial language",
   );
-  for (const [code, newTitle, title, connections] of [
-    ["zh-Hans", "新建任务", "工作概览", "连接与权限"],
-    ["es", "Nueva tarea", "Resumen", "Conexiones"],
+  for (const [code, label, heading] of [
+    ["zh-Hans", "新对话", "工作概览"], ["es", "Nuevo chat", "Resumen"],
   ]) {
     switchTo(code);
-    expect(one("#headline").textContent === title &&
-      one("#new span").textContent.trim() === newTitle &&
-      one("#language").value === code, "Controls in " + code);
-    one("#setup").click();
-    expect(one("#head").textContent === connections &&
-      one("#content").textContent.includes("Help me deploy MiceCrew"),
-      "Localized setup with English Codex prompt in " + code);
-    one("#close").click();
+    expect(one("#new span").textContent.trim() === label &&
+      one("#headline").textContent.trim() === heading, "Localized controls in " + code);
   }
   switchTo("zh-Hant");
   switchTo("en");
   expect(
-    one("#new span").textContent.trim() === "New task" &&
+    one("#new span").textContent.trim() === "New chat" &&
+      one("#quickWrite").getAttribute("aria-label") === "New chat" &&
       one("#query").placeholder === "Search tasks & history",
     "English controls",
   );
-  one("#setup").click();
+  manageFromSettings();
+  expect(
+    one(".cloud-help") && !one(".machine-line .device-link") &&
+      !one("#extras #setup") && !one("#extras #syncSettings"),
+    "Local cloud instructions stay in the shared directory",
+  );
+  one(".cloud-help").click();
   expect(
     one("#head").textContent === "Connections" &&
       one("#content").textContent.includes("Enable cloud assignments") &&
-      one("#content").textContent.includes("Help me deploy MiceCrew") &&
-      one("#content").textContent.includes("Codex"),
+      one("#content").textContent.includes(deploymentPrompt),
     "English setup",
   );
   one("#close").click();
+  navigate("home");
   switchTo(initial);
   one(".agent .job").click();
   one("input[name=job]").value = "視覺設計";
@@ -189,6 +332,9 @@ async function verifyDesk() {
     "Missing latest note",
   );
   expect(one("#tabs .counter").textContent === "1", "Missing inbox count");
+  one("#foldRecents").click();
+  expect(one("#recentBody").hidden, "Personal recent list collapses");
+  one("#foldRecents").click();
   one(".agent .person").click();
   one(".attention").click();
   expect(
@@ -237,6 +383,13 @@ async function verifyDesk() {
   );
   search("");
   one("#demo").click();
+  focusSearch();
+  expect(
+    one(".find-foot").textContent.includes(tr("demoMode")) &&
+      !one("#workspaceHits").textContent.includes("測試任務 <文字>"),
+    "Demo search is separate from real data",
+  );
+  one("#close").click();
   expect(
     one("#sync").textContent === copy("示範資料", "Demo data") &&
       !one("#sampleBar").hidden &&
@@ -249,6 +402,26 @@ async function verifyDesk() {
       !one(".connection.ok"),
     "Demo summaries never claim authorization",
   );
+  expect(
+    one("#taskLinks").hidden && all("#recentList [data-task]").length === 5 &&
+      !one("#moreRecents").hidden && !one("#recentBody").hidden,
+    "Demo begins with five recent conversations and its own disclosure state",
+  );
+  one("#moreRecents").click();
+  const recentRows = all("#recentList [data-task]");
+  expect(recentRows.length > 5, "Older conversations can be revealed");
+  const older = recentRows.at(-1);
+  older.click();
+  one("#moreRecents").click();
+  expect(
+    all("#recentList [data-task]").length === 5 &&
+      one("#recentList [aria-current]")?.dataset.task === older.dataset.task,
+    "The selected conversation stays visible after showing fewer recents",
+  );
+  one("#backThread").click();
+  one("#foldRecents").click();
+  renderNav();
+  expect(one("#recentBody").hidden, "A refresh preserves collapsed recents");
   one("#intro .review").click();
   expect(
     all("button.item").length === 1 && one("button.item.stale"),
@@ -288,12 +461,17 @@ async function verifyDesk() {
   );
   navigate("history");
   expect(all(".event").length > 8, "Demo history");
+  one("#foldTasks").click();
   one("#exit").click();
   await until(
     () =>
       one("#sync").textContent === copy("本機模式", "Local mode") &&
       one(".spotlight"),
     "Return from demo",
+  );
+  expect(
+    !one("#taskLinks").hidden && !one("#recentBody").hidden,
+    "Demo disclosure choices do not change personal sidebar preferences",
   );
   expect(
     !one("button.item") &&
@@ -380,9 +558,13 @@ async function verifyDesk() {
   const second = newRow.dataset.machine;
   const row = () => one('.machine-line[data-machine="' + second + '"]');
   expect(second !== "dot" && second.length === 36, "Independent ID");
+  one("#extras summary").click();
+  expect(!one("#groupChoice").hidden && one("#groupComputers").offsetWidth > 0,
+    "Grouping is available in settings when projects exist");
   select("#groupComputers", "project");
   expect(one("#people").textContent.includes("Aurora"), "Project grouping");
   select("#groupComputers", "provider");
+  one("#extras").open = false;
   search("Research Dot");
   expect(all(".machine-line[data-machine]").length === 1, "Directory search");
   search("");
@@ -393,6 +575,12 @@ async function verifyDesk() {
   );
   select("#projectFilter", "Aurora");
   expect(all(".machine-line[data-machine]").length === 1, "Project filter");
+  manageFromSettings();
+  expect(
+    one("#platformFilter").value === "dot" && one("#projectFilter").value === "Aurora" &&
+      all(".machine-line[data-machine]").length === 1 && row(),
+    "Reopening the directory keeps platform and project filters",
+  );
   row().querySelector(".device-actions button").click();
   expect(one("[name=provider]").disabled, "Provider cannot change on rename");
   changeText("[name=name]", "Research Mac");
@@ -502,10 +690,10 @@ async function verifyDesk() {
       !document.body.textContent.includes("Aurora"),
     "Private machine leaked into demo",
   );
-  navigate("machines");
+  manageFromSettings();
   expect(
     one("#addMachine").hidden &&
-      !one(".device-actions .restore") &&
+      !one(".device-actions .restore") && !one(".device-link, .cloud-help, .sync-toggle") &&
       all(".machine-line[data-machine]").length === 7,
     "Read-only demo directory",
   );
@@ -527,6 +715,8 @@ async function verifyDesk() {
     changeText,
     switchTo,
   });
+  await verifyFollowUp(local, { one, expect, until, navigate, changeText });
+  await verifyPairing(local, { one, expect, until, navigate });
   await verifySchedules(local, {
     one,
     all,
@@ -604,6 +794,8 @@ async function verifyDesk() {
     }
     const body = JSON.parse(init.body);
     sent.push(body);
+    if (body.op === "grok")
+      snapshot.hooks = [{ agent: body.agent, expires: Date.now() + 900000 }];
     if (body.op === "track") {
       if (rejectTracking)
         return Response.json({ error: "Test denied" }, { status: 409 });
@@ -684,27 +876,54 @@ async function verifyDesk() {
       "Unregistered machine stays out of overview search",
     );
     search("");
-    one("#setup").click();
+    const machine = (id) => one('.machine-line[data-machine="' + id + '"]');
+    const openConnection = (id) => {
+      const link = machine(id).querySelector(".device-link");
+      expect(link?.offsetWidth > 0, "Visible connection action for " + id);
+      link.click();
+    };
+    one(".grant-count").click();
     expect(
-      all(".granted-machines .grant-row").length === 1 &&
-        one("#otherMachines").hidden &&
-        one(".grant-row .connection.ok"),
-      "Other connections collapsed",
+      page === "machines" && !dlg.open &&
+        all(".side-scroll [data-page=machines]").length === 1 &&
+        all("#extras [data-page=machines]").length === 1 &&
+        one("#otherComputers").hidden && !machine("grok").offsetWidth &&
+        machine("dot").querySelector(".grant-dot") &&
+        machine("dot").querySelector(".connection.ok"),
+      "Overview and sidebar share the directory, other computers collapsed",
     );
+    search("Research Mac");
+    expect(machine(second)?.offsetWidth && !machine("dot"), "Find a hidden computer directly");
+    manageFromSettings();
     expect(
-      all('#content [role="switch"]').length === 1 &&
+      one("#query").value === "Research Mac" && machine(second)?.offsetWidth && !machine("dot"),
+      "Reopening the directory leaves the current search intact",
+    );
+    search("");
+    openConnection("dot");
+    expect(
+      all("#content .grant-row").length === 1 &&
+        all('#content [role="switch"]').length === 1 &&
         one('[data-sync-agent="dot"]').offsetWidth > 0 &&
         one('[data-sync-agent="dot"]').getAttribute("aria-checked") === "false",
-      "Only an authorized computer has a visible sync switch before expansion",
-    );
-    one(".show-other-machines").click();
-    expect(
-      !one("#otherMachines").hidden &&
-        one('#otherMachines [data-machine="grok"] .connection.warn')
-          .textContent === copy("授權過期", "Access expired"),
-      "Expired grants available for reconnect",
+      "Only the selected, authorized computer has a visible sync switch",
     );
     one("#close").click();
+    one(".other-toggle").click();
+    expect(
+      !one("#otherComputers").hidden &&
+        one(".other-toggle").getAttribute("aria-expanded") === "true" &&
+        machine("grok").querySelector(".connection.warn").textContent ===
+          copy("授權過期", "Access expired"),
+      "Expired grants available for reconnect",
+    );
+    openConnection("grok");
+    expect(
+      one("#content .grant-row .connection.warn") && !one("#content .sync-toggle"),
+      "Expired grants cannot enable sync",
+    );
+    one("#close").click();
+    navigate("home");
     snapshot.armed = [{ agent: "duet", armed: Date.now() + 60000 }];
     snapshot.requests = [
       {
@@ -737,17 +956,17 @@ async function verifyDesk() {
     );
     one(".grant-empty button").click();
     expect(
-      one("#otherMachines").hidden && !one(".granted-machines .grant-row"),
-      "Empty connection pane",
+      page === "machines" && !dlg.open && !one(".other-toggle") &&
+        machine("dot").querySelector(".device-link").offsetWidth > 0,
+      "Empty workspace offers pairing without a second selection screen",
     );
     snapshot.connections.push("dot");
     await refresh(true);
     expect(
-      one('.granted-machines [data-machine="dot"] .connection.ok') &&
-        one("#people .grant-dot"),
-      "Live grant restored in open settings and sidebar",
+      machine("dot").querySelector(".connection.ok") &&
+        one("#otherComputers").hidden && one("#people .grant-dot"),
+      "Live grant restored in directory and sidebar",
     );
-    one("#close").click();
     navigate("inbox");
     expect(
       one(".origin").textContent === copy("本機", "Local") ||
@@ -829,8 +1048,8 @@ async function verifyDesk() {
     );
     one("#close").click();
     navigate("machines");
-    one('.machine-line[data-machine="' + second + '"] .connection').click();
-    one("details[open] .primary").click();
+    one(".other-toggle").click();
+    openConnection(second);
     expect(
       one("#content .example").textContent.includes(second),
       "Machine registration must show ID",
@@ -893,31 +1112,49 @@ async function verifyDesk() {
     await refresh(true);
     one('.agent[data-machine="' + extraGrok + '"] .connection').click();
     expect(
-      one("details[open] .example") || one("details[open] [name=url]"),
+      !one(".notification-settings").open && one(".sync-toggle").offsetWidth &&
+        all(".grant-row").length === 1 &&
+        one(".grant-row").dataset.machine === extraGrok,
+      "The selected computer opens directly. Optional webhook instructions start folded",
+    );
+    one(".notification-settings > summary").click();
+    expect(
+      one(".notification-settings[open] [name=url]").offsetWidth > 0,
       "Grok settings belong to the selected machine",
     );
     one("details[open] [name=url]").value = "https://example.invalid/test";
-    one("details[open] [name=secret]").value = "dummy";
-    one("details[open] form").requestSubmit();
-    await waitForSave("Mock Grok webhook");
     expect(
-      sent[4].agent === extraGrok && sent[4].op === "grok",
-      "Second Grok webhook",
+      one(".hook-note") && all(".hook-step").length === 2 &&
+        one(".hook-step .pair-copy") && !one(".hook-edit"),
+      "Optional Grok webhook steps appear after pairing",
     );
-    one("#extras summary").click();
-    expect(one("#syncSettings").offsetWidth > 0, "Sync settings shortcut");
-    one("#syncSettings").click();
-    const toggle = (id) => one('[data-sync-agent="' + id + '"]');
-    const syncing = (id) => toggle(id).getAttribute("aria-checked") === "true";
+    one("details[open] [name=secret]").value = "Bearer mock-key-only";
+    one("details[open] form").requestSubmit();
+    await until(() => !busy && !!one(".hook-edit"), "Mock Grok webhook");
     expect(
-      !one("#extras").open &&
-        !syncing(second) &&
-        !syncing("dot") &&
-        !toggle("grok") &&
-        !toggle("muse") &&
-        toggle(extraGrok) &&
+      sent[4].agent === extraGrok && sent[4].op === "grok" &&
+        sent[4].secret === "mock-key-only" && dlg.open &&
+        !one(".hook-edit").open && !one(".hook-edit [name=secret]").value &&
+        !one(".hook-edit [name=url]").value &&
+        one('.grant-row .notification-settings[open] .hook-status[data-configured="true"]') &&
+        !one(".hook-step") && one(".hook-setup .pair-copy") &&
+        !one(".hook-setup").textContent.includes("mock-key-only"),
+      "Second Grok webhook saved in place without keeping entered secrets",
+    );
+    one("#close").click();
+    manageFromSettings();
+    expect(!one("#extras #setup, #extras #syncSettings"), "No separate settings dialogs");
+    const toggle = (id) => one('#content [data-sync-agent="' + id + '"]');
+    const syncing = (id) => toggle(id).getAttribute("aria-checked") === "true";
+    const syncState = (id) => machine(id).querySelector(".device-state").dataset.sync;
+    openConnection(second);
+    expect(
+      !syncing(second) && !toggle("dot") &&
+        syncState("dot") === "false" &&
+        syncState(extraGrok) === "false" &&
+        !syncState("muse") && !syncState("grok") &&
         toggle(second).getAttribute("aria-label").includes("Research Mac"),
-      "Independent switches for paired computers only",
+      "Only this account's permissions can change",
     );
     const switchSync = async (id) => {
       const before = sent.length;
@@ -938,14 +1175,16 @@ async function verifyDesk() {
     };
     await switchSync(second);
     expect(
-      syncing(second) && !syncing("dot"),
+      syncing(second) && syncState(second) === "true" && syncState("dot") === "false",
       "Separate permissions for two Dots",
     );
     one("#close").click();
-    one("#setup").click();
+    openConnection(second);
     expect(syncing(second), "Permission retained when settings reopen");
     await switchSync(second);
     expect(!syncing(second), "Switch also disables reporting");
+    one("#close").click();
+    openConnection("dot");
     rejectTracking = true;
     await switchSync("dot");
     expect(
@@ -954,7 +1193,20 @@ async function verifyDesk() {
     );
     snapshot.tracking = [second];
     await refresh(true);
-    expect(syncing(second) && !syncing("dot"), "Sync changes refresh in place");
+    expect(syncState(second) === "true" && !syncing("dot"), "Sync changes refresh in place");
+    snapshot.tracking = [second, "dot"];
+    await refresh(true);
+    expect(syncing("dot"), "The open computer updates without reopening the dialog");
+    snapshot.tracking = [second];
+    snapshot.connections = snapshot.connections.filter((a) => a !== "dot");
+    await refresh(true);
+    expect(
+      !dlg.open && !machine("dot").querySelector(".grant-dot") &&
+        !machine("dot").offsetWidth,
+      "Revocation closes the active settings and removes the computer from the paired list",
+    );
+    snapshot.connections.push("dot");
+    await refresh(true);
     one("#close").click();
     navigate("home");
     one("[data-view=tasks]").click();
@@ -998,7 +1250,7 @@ async function verifyDesk() {
   return (
     "OK (" +
     initial +
-    ") — multi-machine create, rename, filters, archive, restore, registration and dispatch, switching languages, 24h follow-up, quick progress, roles, task, decision, drag, reopen, history, search, demo isolation, simulated cloud dispatch, reply and sign-out, scaled composer, file library and filters, attachment picker/drop, SHA-256, limits, staging, cancel, retry, draft publish, expiry, quota, manual-only downloads, all cleanup states and session isolation, authorized-only overview, pending/expired/revoked grants, reconnect, sidebar, daily summary, activity/task views, storage reminders and refresh continuity, conversation composer, Enter and IME, local save, draft preservation, multi-Dot targeting, activity feed, threaded replies, conflict and text-size guards, inline upload cancellation, schedule prompt and payload preview, v0.10 compatibility, reports, private marks, cloud schedule previews, past and next runs, reply links, monitor and dispatch states, plus menu and shortcut routes"
+    ") — Solo OFF opening, multi-machine create, rename, filters, archive, restore, registration and dispatch, switching languages, 24h follow-up, quick progress, roles, task, decision, drag, reopen, history, search, demo isolation, simulated cloud dispatch, reply and sign-out, scaled composer, file library and filters, attachment picker/drop, SHA-256, limits, staging, cancel, retry, draft publish, expiry, quota, manual-only downloads, all cleanup states and session isolation, unified directory, per-device sync, paired-only overview, pending/expired/revoked grants, reconnect, sidebar, daily summary, activity/task views, storage reminders and refresh continuity, conversation composer, Enter and IME, local save, draft preservation, multi-Dot targeting, activity feed, threaded replies, conflict and text-size guards, inline upload cancellation, schedule prompt and payload preview, v0.10 compatibility, reports, private marks, cloud schedule previews, past and next runs, reply links, monitor and dispatch states, plus menu and shortcut routes"
   );
 }
 
@@ -1264,8 +1516,21 @@ async function verifyFiles(
       one("#lastCheck").textContent &&
         !one("#quota").hidden &&
         one("#panel").hidden,
-      "Visible sync time, quiet quota and one view",
+      "Visible sync time, capacity available and one view",
     );
+    expect(
+      !one("#lowStorage").hidden && one("#quota").closest("#extras") &&
+        one("#tabs [data-page=files]").textContent.includes(tr("sideFiles")),
+      "High usage surfaces one warning and keeps the full meter in settings",
+    );
+    one("#extras summary").click();
+    one("#quota").click();
+    expect(
+      page === "files" && !one("#extras").open && one("#lowStorage").hidden &&
+        !sim.downloads.length,
+      "Selecting capacity opens Files without a download",
+    );
+    navigate("home");
     const storage = s.storage,
       files = s.files,
       tasks = s.tasks;
@@ -1278,7 +1543,7 @@ async function verifyFiles(
     s.tasks[0].updated = Date.now();
     await refresh(true);
     expect(
-      one("#fileSummary").hidden &&
+      one("#fileSummary").hidden && one("#lowStorage").hidden &&
         !one(".empty") &&
         one(".spotlight") &&
         !one(".agent .square") &&
@@ -1595,6 +1860,101 @@ async function verifyFiles(
     );
     search("interview");
     expect(all(".download-mac").length === 1, "File search");
+    const typeGlobal = (value) => {
+      const input = one("#workspaceInput");
+      input.value = value;
+      input.dispatchEvent(new Event("input"));
+      return input;
+    };
+    const keyGlobal = (key, options = {}) =>
+      one("#workspaceInput").dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key,
+          bubbles: true,
+          cancelable: true,
+          ...options,
+        }),
+      );
+    one("#searchWorkspace").click();
+    typeGlobal("Campaign-brief.pdf");
+    expect(
+      one('.find-hit[data-kind="files"] b')?.textContent ===
+        "Campaign-brief.pdf" && one("#query").value === "interview",
+      "Workspace results ignore page scopes without changing page search",
+    );
+    keyGlobal("Escape");
+    expect(
+      !dlg.open && one("#query").value === "interview",
+      "Esc closes global search only",
+    );
+    search("Campaign-brief.pdf");
+    expect(
+      one(".file-other-tab")?.textContent.includes(tr("tab_input")),
+      "Search looks across file tabs",
+    );
+    one(".file-other-tab").click();
+    expect(
+      fileTab === "input" &&
+        one('[data-file="brief"]') &&
+        !sim.downloads.length,
+      "Jump to sent attachment only",
+    );
+    for (const dest of ["home", "files", "schedules", "machines", "history"]) {
+      navigate(dest);
+      document.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "k",
+          metaKey: true,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+      const input = typeGlobal("INTERVIEW-INSIGHTS.pdf");
+      expect(
+        one(".find-hit")?.dataset.kind === "files" &&
+          one(".find-hit b").textContent === "Interview-insights.pdf",
+        "Same file via Cmd-K from " + dest,
+      );
+      keyGlobal("Enter", { isComposing: true });
+      expect(
+        dlg.open && page === dest,
+        "IME confirmation never opens a search result",
+      );
+      one('.find-types [data-kind="tasks"]').click();
+      expect(
+        !one(".find-hit") && one(".find-empty .link"),
+        "No result in chosen category",
+      );
+      one(".find-empty .link").click();
+      expect(
+        input.value === "INTERVIEW-INSIGHTS.pdf" && one(".find-hit"),
+        "Keep text across categories",
+      );
+      if (dest === "history") {
+        keyGlobal("Enter");
+        expect(
+          page === "files" &&
+            fileTab === "output" &&
+            one('[data-file="report-file"]') &&
+            !sim.downloads.length,
+          "Jump to exact file without downloading",
+        );
+      } else keyGlobal("Escape");
+    }
+    focusSearch();
+    one('.find-types [data-kind="machines"]').click();
+    expect(
+      all(".find-hit").length === 2 &&
+        all(".find-hit").every((r) => r.dataset.kind === "machines"),
+      "Cloud search lists only granted machines",
+    );
+    keyGlobal("ArrowDown");
+    expect(
+      one("#workspaceInput").getAttribute("aria-activedescendant") ===
+        "ws-hit-1",
+      "Keyboard result navigation",
+    );
+    keyGlobal("Escape");
     search("");
     one(".file-task").click();
     expect(
@@ -1839,7 +2199,7 @@ async function verifyChat(
         !one("#writer").hidden &&
         one("#panel").hidden &&
         !one("#threadFiles button"),
-      "New task opens main composer",
+      "New chat opens main composer",
     );
     expect(
       !draftAgent &&
@@ -1855,8 +2215,11 @@ async function verifyChat(
     );
     const toggler = one("#foldMachines");
     toggler.click();
+    renderNav();
     expect(
       one("#people").hidden &&
+        one("#manageSlot [data-page=machines]") &&
+        !one("#tabs [data-page=machines]") &&
         toggler.getAttribute("aria-expanded") === "false",
       "Collapse authorized computers",
     );
@@ -2264,6 +2627,440 @@ async function verifyChat(
   }
 }
 
+async function verifyFollowUp(
+  local,
+  { one, expect, until, navigate, changeText },
+) {
+  const original = window.fetch;
+  const sim = fileFixture(local),
+    s = sim.snapshot,
+    base = window.fetch;
+  const task = s.tasks.find((t) => t.id === "report");
+  const originalNote = task.note;
+  s.supportsFollowUp = true;
+  s.supportsConsecutiveReplies = true;
+  task.who = task.agent;
+  const post = (who, status, note) => {
+    const stamp = Date.now();
+    s.history.unshift({
+      task: task.id,
+      stamp,
+      who,
+      status,
+      note,
+      queued_reply: status === "queued" && who === "owner",
+    });
+    Object.assign(task, {
+      who,
+      status,
+      updated: stamp,
+      version: task.version + 1,
+    });
+    if (who === "owner") task.answer = note;
+    else task.note = note;
+    s.rev++;
+  };
+  post(task.agent, "done", originalNote);
+  const sent = [];
+  let delay = null,
+    pickup = "",
+    failNext = false;
+  window.fetch = async (url, init) => {
+    if (url === "/api" && init?.body) {
+      const b = JSON.parse(init.body);
+      if (delay) await delay;
+      if (failNext) {
+        failNext = false;
+        return Response.json({ error: "Temporary failure" }, { status: 503 });
+      }
+      if (pickup === "before") {
+        pickup = "";
+        post(task.agent, "working", "");
+      }
+      if (b.version !== task.version)
+        return Response.json({ error: "Version changed" }, { status: 409 });
+      sent.push(b);
+      post("owner", task.status === "queued" ? "queued" : "working", b.answer);
+      if (pickup === "after") {
+        pickup = "";
+        post(task.agent, "working", "");
+      }
+      return Response.json({ ok: true });
+    }
+    return base(url, init);
+  };
+  try {
+    resetWriter();
+    navigate("home");
+    await refresh(true);
+    openThread(task);
+    const hint = one("#memoryHint"),
+      field = one("#quickReply");
+    const button = one("#sendReply");
+    expect(
+      !one("#replyBox").hidden &&
+        !hint.hidden &&
+        hint.textContent.includes(tr("memoryHint")) &&
+        hint.title === tr("memoryHelp") &&
+        field.getAttribute("aria-describedby") === "memoryHint" &&
+        !one("#turnActions button") &&
+        one("#turnActions").textContent.includes(tr("followUpKey")),
+      "Direct completed task offers a follow-up and an upper-right memory hint",
+    );
+    changeText("#quickReply", "Reply in the original thread");
+    one("#new").click();
+    expect(
+      page === "write" &&
+        draftAgent === task.agent &&
+        !localDraft() &&
+        !one("#prompt").value &&
+        !sent.length,
+      "New chat keeps the same computer and starts with an empty composer",
+    );
+    chooseDraft("muse", false);
+    changeText("#prompt", "Separate draft for Muse");
+    openThread(task);
+    expect(
+      field.value === "Reply in the original thread" &&
+        !one("#turnActions button"),
+      "Keep a reply separate from a new chat draft without a second shortcut",
+    );
+    one("#quickWrite").click();
+    expect(
+      page === "write" &&
+        draftAgent === "muse" &&
+        one("#prompt").value === "Separate draft for Muse" &&
+        !sent.length,
+      "New chat restores an existing draft with its original recipient",
+    );
+    resetWriter();
+    openThread(task);
+    const firstVersion = task.version;
+    changeText("#quickReply", "Explain point two");
+    button.click();
+    button.click();
+    await until(
+      () => !busy && !quickSending && sent.length === 1,
+      "Send one continuation",
+    );
+    expect(
+      sent[0].op === "reply" &&
+        sent[0].follow_up &&
+        sent[0].agent === task.agent &&
+        sent[0].id === task.id &&
+        sent[0].version === firstVersion &&
+        sent[0].answer === "Explain point two" &&
+        !("detail" in sent[0]) &&
+        activeTask()?.status === "working" &&
+        one("#transcript").textContent.includes(originalNote) &&
+        one("#transcript").textContent.includes(sent[0].answer) &&
+        !one("#turnActions button") &&
+        one("#threadFiles .file-item") &&
+        !sim.downloads.length,
+      "Stay on the original task without copying earlier messages or downloading files",
+    );
+    changeText("#quickReply", "What about the third?");
+    let release;
+    delay = new Promise((resolve) => {
+      release = resolve;
+    });
+    button.click();
+    changeText("#quickReply", "Include links");
+    field.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Enter",
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    changeText("#quickReply", "Working draft");
+    expect(
+      !field.readOnly &&
+        !button.disabled &&
+        sent.length === 1 &&
+        one("#transcript").textContent.includes("What about the third?") &&
+        one("#transcript").textContent.includes("Include links") &&
+        one("#turnActions").textContent.includes(tr("replyKey")),
+      "Type and send more messages while an earlier turn is in transit",
+    );
+    delay = null;
+    release();
+    await until(
+      () => !busy && !quickSending && sent.length === 3,
+      "Deliver consecutive replies",
+    );
+    expect(
+      sent[1].answer === "What about the third?" &&
+        sent[2].answer === "Include links" &&
+        sent[1].version === firstVersion + 1 &&
+        sent[2].version === firstVersion + 2 &&
+        field.value === "Working draft" &&
+        !button.disabled &&
+        one("#transcript").textContent.split("Include links").length === 2,
+      "Preserve message order and a draft typed during refresh without duplicates",
+    );
+    post(task.agent, "working", "Here are more details.");
+    await refresh(true);
+    expect(
+      field.value === "Working draft" &&
+        button.disabled &&
+        one("#turnActions .link").textContent === tr("confirmLatest"),
+      "Review a new report before sending a pending draft",
+    );
+    one("#turnActions .link").click();
+    button.click();
+    await until(
+      () => !busy && !quickSending && sent.length === 4,
+      "Send a follow-up during work",
+    );
+    expect(
+      sent[3].follow_up &&
+        sent[3].id === task.id &&
+        sent[3].version === firstVersion + 4 &&
+        sent[3].answer === "Working draft",
+      "Use the current version and same computer",
+    );
+    post(task.agent, "done", "Final report");
+    await refresh(true);
+    expect(
+      !one("#replyBox").hidden &&
+        !field.value &&
+        one("#transcript").textContent.includes("Final report"),
+      "Keep the composer available when the next answer finishes",
+    );
+    Object.assign(task, {
+      status: "queued",
+      who: "owner",
+      note: "",
+      answer: "",
+    });
+    await refresh(true);
+    changeText("#quickReply", "Before pickup");
+    button.click();
+    await until(
+      () => !busy && !quickSending && sent.length === 5,
+      "Send while queued",
+    );
+    expect(
+      activeTask().status === "queued" &&
+        !one("#turnActions button") &&
+        one("#transcript").textContent.includes("Before pickup"),
+      "Keep a queued task claimable and show the added message",
+    );
+    failNext = true;
+    changeText("#quickReply", "Return this");
+    button.click();
+    changeText("#quickReply", "And this");
+    button.click();
+    await until(() => !busy && !quickSending, "Recover unsent text");
+    expect(
+      field.value === "Return this\nAnd this" && sent.length === 5,
+      "Do not drop or silently replay a burst after failure",
+    );
+    changeText("#quickReply", "");
+    for (const when of ["before", "after"]) {
+      Object.assign(task, { status: "queued", who: "owner", note: "" });
+      await refresh(true);
+      const version = task.version;
+      const offset = sent.length;
+      pickup = when;
+      changeText("#quickReply", "First " + when);
+      button.click();
+      changeText("#quickReply", "Second " + when);
+      button.click();
+      changeText("#quickReply", "Still typing");
+      await until(() => !busy && !quickSending, "Claim during delivery");
+      expect(
+        sent.length === offset + 2 &&
+          sent[offset].version === version + (when === "before" ? 1 : 0) &&
+          sent[offset].answer === "First " + when &&
+          sent[offset + 1].version === version + 2 &&
+          sent[offset + 1].answer === "Second " + when &&
+          field.value === "Still typing" &&
+          !button.disabled,
+        "A pickup " + when + " the first reply must not interrupt typing",
+      );
+      changeText("#quickReply", "");
+    }
+    post(task.agent, "done", "Final report");
+    await refresh(true);
+    for (const patch of [
+      { schedule_id: "slot" },
+      { ext: "native" },
+      { status: "cancelled" },
+      { agent: "duet" },
+    ]) {
+      const old = { ...task };
+      Object.assign(task, patch);
+      await refresh(true);
+      expect(
+        one("#replyBox").hidden && hint.hidden && !one("#turnActions button"),
+        "Protect unrelated records from follow-up",
+      );
+      for (const key of Object.keys(patch)) task[key] = old[key];
+    }
+    await refresh(true);
+    one("#backThread").click();
+    expect(
+      hint.hidden && !sim.unknown.length && !sim.sent.length,
+      "No memory hint outside cloud conversations",
+    );
+  } finally {
+    window.fetch = original;
+    resetWriter();
+    await refresh(true);
+    navigate("home");
+  }
+}
+
+async function verifyPairing(local, { one, expect, until, navigate }) {
+  const real = window.fetch,
+    sim = fileFixture(local),
+    base = window.fetch,
+    s = sim.snapshot;
+  s.connections = ["dot", "grok"];
+  s.expired = [];
+  s.authorizing = [];
+  const sent = [];
+  const button = () => one(".approve-pairing");
+  const stage = (step) => one("dialog[open] .pair-flow")?.dataset.step === step;
+  const settled = (step) =>
+    until(() => !busy && stage(step), "Pairing stage " + step);
+  const request = (id) => ({
+    id,
+    agent: "muse",
+    label: id.slice(0, 8),
+    until: Date.now() + 300000,
+    callback: "https://example.invalid/pair",
+  });
+  window.fetch = async (url, init) => {
+    if (url !== "/api" || !init?.body) return base(url, init);
+    const b = JSON.parse(init.body);
+    sent.push(b);
+    if (b.op === "arm")
+      s.armed = [{ agent: b.agent, armed: Date.now() + 600000 }];
+    else if (b.op === "closePairing") {
+      s.armed = [];
+      s.requests = [];
+    } else if (b.op === "approve") {
+      s.requests = [];
+      s.authorizing = [{ agent: "muse", until: Date.now() + 300000 }];
+    } else throw Error("Unexpected operation in pairing dialog");
+    s.rev++;
+    return Response.json({ ok: true });
+  };
+  try {
+    navigate("home");
+    await refresh(true);
+    navigate("machines");
+    one(".other-toggle").click();
+    one('.machine-line[data-machine="muse"] .device-link').click();
+    expect(
+      stage("ready") && !one(".pair-address") && !sent.length,
+      "MCP setup comes after opening the pairing window",
+    );
+    one(".open-pairing").click();
+    await settled("connect");
+    expect(
+      sent[0].agent === "muse" &&
+        one(".pair-address code").textContent === s.origin + "/mcp" &&
+        one(".pair-clock").textContent,
+      "Show the correct address and deadline",
+    );
+    one("#close").click();
+    one('.machine-line[data-machine="grok"] .device-link').click();
+    one(".notification-settings > summary").click();
+    const key = one(".grant-row [name=secret]");
+    key.value = "mock-webhook-draft";
+    one(".pair-resume").click();
+    expect(stage("connect"), "Resume an existing pairing without losing a webhook draft");
+    const firstWindow = s.armed[0].armed;
+    one(".pair-live .link").click();
+    await settled("ready");
+    expect(
+      sent[1].armed === firstWindow && sent[1].op === "closePairing",
+      "Cancel only the displayed window",
+    );
+    one(".open-pairing").click();
+    await settled("connect");
+    s.armed = [];
+    s.requests = [request("FirstReq-old")];
+    await refresh(true);
+    const old = button();
+    expect(
+      stage("review") &&
+        one(".pair-code").textContent === "FirstReq" &&
+        sent.length === 3,
+      "Review inside the open dialog, never auto-approve",
+    );
+    s.requests = [request("NextCode-new")];
+    await refresh(true);
+    old.click();
+    expect(
+      sent.length === 3 && one(".pair-code").textContent === "NextCode",
+      "A detached confirmation cannot approve another request",
+    );
+    one(".decline-pairing").click();
+    await settled("ready");
+    expect(
+      sent[3].op === "closePairing" &&
+        sent[3].id === "NextCode-new" &&
+        key.value === "mock-webhook-draft" &&
+        key.isConnected,
+      "Decline only this request, preserve unrelated webhook draft",
+    );
+    s.requests = [request("LastCode-final")];
+    await refresh(true);
+    one("#close").click();
+    navigate("machines");
+    const resume = one('.machine-line[data-machine="muse"] .device-link');
+    expect(resume.offsetWidth && !one('#people [data-machine="muse"]'),
+      "Pending approval stays visible only in management");
+    resume.click();
+    expect(
+      stage("review") && one(".pair-code").textContent === "LastCode",
+      "Resume review from settings",
+    );
+    button().click();
+    await settled("finishing");
+    expect(
+      sent[4].op === "approve" &&
+        sent[4].id === "LastCode-final" &&
+        !authorized("muse") &&
+        !button(),
+      "Approval waits for the token exchange",
+    );
+    s.authorizing = [];
+    s.connections.push("muse");
+    await refresh(true);
+    expect(
+      stage("done") && authorized("muse") && !one(".pair-code"),
+      "Grant appears without leaving settings",
+    );
+    one(".pair-actions .primary").click();
+    expect(
+      one('.granted-machines [data-machine="muse"] [data-sync-agent="muse"]') && sent.length === 5,
+      "Manage the newly paired machine",
+    );
+    one("#close").click();
+    s.requests = [
+      { ...request("ExpireMe-more"), agent: "duet", until: Date.now() - 1 },
+    ];
+    await refresh(true);
+    one("#pairs summary").click();
+    one("#pairs .pair button").click();
+    expect(
+      stage("review") && button().disabled,
+      "Expired requests cannot be approved from the workspace shortcut",
+    );
+  } finally {
+    if (dlg.open) dlg.close();
+    window.fetch = real;
+    await refresh(true);
+    navigate("home");
+  }
+}
+
 // Only the mock receives dispatches. The app stores marks inside the same
 // temporary test root as the disposable local database.
 async function verifySchedules(
@@ -2286,15 +3083,6 @@ async function verifySchedules(
   const rows = () => all("#schedulePage .plan-link");
   try {
     resetWriter();
-    expect(
-      !/\p{Script=Han}/u.test([deploymentPrompt, assistantInstructions, reportingInstructions("example", false), reportingInstructions("example", true)].join(" ")) &&
-        !reportingInstructions("example", false).includes("request_upload") &&
-        reportingInstructions("example", true).includes("request_upload"),
-      "English agent prompts match the file mode",
-    );
-    const custom = withSchedule({title: "原始標題", detail: "我的內容"}, {freq: "custom", spec: "每月最後一個週五", zone: "Asia/Taipei"});
-    expect(custom.title === "原始標題" && custom.detail.includes("我的內容") &&
-      custom.detail.includes("Schedule request | 每月最後一個週五 | Asia/Taipei"), "Custom timing and user text remain unchanged");
     const fake = "Schedule report | active | Every day | Asia/Taipei";
     s.tasks[2].title = "Scheduled daily job";
     s.tasks[2].ext = "scheduled-123";
@@ -2341,7 +3129,8 @@ async function verifySchedules(
     const previewText = one(".plan-preview p").textContent;
     expect(
       previewText.startsWith(messages.schedPrompt[1] + "\n") &&
-        previewText.includes("Schedule request | Every Friday 16:30 | Asia/Taipei"),
+        previewText.includes("Every Friday 16:30 | Asia/Taipei") &&
+        !/\p{Script=Han}/u.test(previewText),
       "Preview the opening instruction before applying",
     );
     apply();
@@ -2386,7 +3175,7 @@ async function verifySchedules(
     expect(
       draftPreview() === expectedDetails &&
         one("#prompt").value === originalPrompt,
-      "Changing the interface language leaves the English agent prompt and user text unchanged",
+      "Switching languages preserves the English template and owner input",
     );
     switchTo(originalLanguage);
     one("#scheduleDraft").click();
@@ -2544,18 +3333,23 @@ async function verifySchedules(
     const originalDetails = scheduledTask.detail;
     const marker = previewText.split("\n")[1];
     const report = previewText.split("\n").at(-1);
-    const legacy = [marker, messages.schedInstruction[1], report].join("\n");
-    scheduledTask.detail = "Legacy content\n\n" + legacy;
-    expect(
-      splitScheduledText(scheduledTask)?.body === "Legacy content",
-      "Read older schedule suffixes",
-    );
-    const previous = scheduleTemplate("每週五 16:30", "Asia/Taipei", 0);
-    scheduledTask.detail = [previous.head, "原文", previous.tail].join("\n\n");
-    indexSchedules();
-    expect(splitScheduledText(scheduledTask)?.body === "原文", "Read older Chinese schedule messages");
+    for (const i of [0, 1]) {
+      const prefix = marker.replace("Schedule request", messages.schedReqLine[i]);
+      const legacy = [prefix, messages.schedInstruction[i], report].join("\n");
+      scheduledTask.detail = "Legacy content\n\n" + legacy;
+      expect(
+        splitScheduledText(scheduledTask)?.body === "Legacy content",
+        "Read older schedule suffixes in both languages",
+      );
+      const previous = [messages.schedPrompt[i], prefix].join("\n") +
+        "\n\n任務原文\n\n" + [messages.schedConfirm[i], report].join("\n");
+      scheduledTask.detail = previous;
+      expect(
+        splitScheduledText(scheduledTask)?.body === "任務原文",
+        "Recognize earlier full templates without altering the original task",
+      );
+    }
     scheduledTask.detail = originalDetails + "\nCustom text";
-    indexSchedules();
     expect(
       !splitScheduledText(scheduledTask),
       "Never collapse an edited template",
@@ -2665,6 +3459,8 @@ async function verifySchedules(
     const normalTask = "Cloud task\nKeep only these instructions";
     changeText("#prompt", normalTask);
     const sentBefore = sim.sent.length;
+    const chooseMethod = (mode) =>
+      one('.cycle-form [name=mode][value="' + mode + '"]').click();
     expect(
       one("#scheduleDraft").title === tr("planNew"),
       "The composer identifies the managed schedule action",
@@ -2672,11 +3468,83 @@ async function verifySchedules(
     one("#scheduleDraft").click();
     expect(
       one(".cycle-form [name=instruction]").value === normalTask &&
-        one(".cycle-form [name=mode]").value === "dispatch" &&
+        one(".cycle-form [name=mode]:checked").value === "dispatch" &&
         !draftSchedule,
       "Managed dispatch uses the original instructions without a setup prompt",
     );
-    one(".cycle-form button.link:last-child").click();
+    const cycle = one(".cycle-form");
+    const frequency = cycle.querySelector("[name=frequency]");
+    expect(
+      frequency.value === "1440" &&
+        cycle.querySelector("[name=clock]").value === "09:00" &&
+        !cycle.querySelector(".cycle-choice").open &&
+        !!(
+          frequency.compareDocumentPosition(
+            cycle.querySelector("[name=instruction]"),
+          ) & Node.DOCUMENT_POSITION_FOLLOWING
+        ),
+      "New schedule defaults to daily at 09:00 with timing before the task",
+    );
+    const describeSchedule = (value) => {
+      const field = one(".cycle-form [name=instruction]");
+      field.value = value;
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    describeSchedule(
+      copy("請每 3 小時整理新聞", "Every 3 hours review the news"),
+    );
+    expect(
+      !one(".cycle-mismatch").hidden && frequency.value === "1440",
+      "Text never silently changes timing",
+    );
+    one(".cycle-mismatch button").click();
+    expect(
+      frequency.value === "180" && one(".cycle-mismatch").hidden,
+      "Apply three-hour hint explicitly",
+    );
+    describeSchedule(copy("每天彙整新聞", "Daily news"));
+    one(".cycle-mismatch button").click();
+    expect(
+      frequency.value === "1440" && sim.sent.length === sentBefore,
+      "Apply daily hint without dispatch",
+    );
+    describeSchedule(normalTask);
+    one(".cycle-choice summary").click();
+    expect(
+      one(".cycle-choice").open && all(".cycle-options input").length === 3,
+      "Choose among all execution methods",
+    );
+    chooseMethod("native");
+    const nativePreview = () => one(".cycle-form .plan-preview p").textContent;
+    const nativeBody = nativePreview();
+    expect(
+      nativeBody.includes(normalTask) &&
+        nativeBody.includes("register_schedule") &&
+        nativeBody.includes("begin_schedule_run") &&
+        nativeBody.includes("request_upload") === Boolean(model.storage) &&
+        one(".cycle-form .cycle-alt").hidden &&
+        !one(".cycle-form .plan-preview").hidden &&
+        !one(".cycle-form .primary").disabled &&
+        one(".cycle-form [name=grace_minutes]").disabled &&
+        one(".cycle-form [name=timeout_minutes]").disabled,
+      "Selecting native reporting adds the English rule without changing the task",
+    );
+    chooseMethod("dispatch");
+    expect(
+      one(".cycle-form [name=instruction]").value === normalTask &&
+        !nativePreview() &&
+        !one(".cycle-form .cycle-alt").hidden &&
+        one(".cycle-form .plan-preview").hidden &&
+        !one(".cycle-form [name=grace_minutes]").disabled,
+      "Removing the native rule preserves the original input",
+    );
+    chooseMethod("native");
+    expect(
+      nativePreview() === nativeBody,
+      "Repeated toggles never stack rules",
+    );
+    chooseMethod("dispatch");
+    one(".cycle-form .cycle-alt").click();
     expect(
       one(".plan-preview p").textContent.startsWith(messages.schedPrompt[1]) &&
         one("#prompt").value === normalTask &&
@@ -2710,7 +3578,7 @@ async function verifySchedules(
       "Unpaired schedule saves paused",
     );
     pick(".cycle-form [name=agent]", "muse");
-    pick(".cycle-form [name=mode]", "monitor");
+    chooseMethod("monitor");
     expect(
       one(".cycle-form .primary").textContent === tr("planStartMonitor") &&
         one(".cycle-method").textContent === tr("planMonitorNote") &&
@@ -2753,7 +3621,18 @@ async function verifySchedules(
       one(".cycle-row .warning") && one('[data-page="schedules"] .counter'),
       "Show missed runs on the schedule and sidebar",
     );
-    one(".cycle-row").click();
+    focusSearch();
+    changeText("#workspaceInput", "Track news");
+    const planMatch = one('.find-hit[data-kind="schedules"]');
+    expect(
+      planMatch && planMatch.textContent.includes("News"),
+      "Find scheduled instructions",
+    );
+    planMatch.click();
+    expect(
+      page === "schedules" && planView.id === run.schedule_id,
+      "Open schedule by exact ID",
+    );
     await until(
       () => one(".cycle-run .file-item"),
       "Schedule attachments use the same file center",
@@ -2863,6 +3742,11 @@ async function verifySchedules(
     expect(
       one(".cycle-preview").textContent === tr("planPreviewHold"),
       "Editing a paused schedule won't start it",
+    );
+    expect(
+      Number(one(".cycle-form [name=frequency]").value) ===
+        auto.interval_minutes && !one(".cycle-choice"),
+      "Preserve the original interval and mode on edit",
     );
     one(".cycle-form details").open = true;
     changeText(".cycle-form [name=title]", "New name");
@@ -3003,7 +3887,7 @@ async function verifySchedules(
     one("#cycleSection button").click();
     one("#cycleControls .primary").click();
     choosePlan("agent", "muse");
-    choosePlan("mode", "monitor");
+    chooseMethod("monitor");
     writeInstruction("Existing routine");
     expect(
       !one(".cycle-form .primary").disabled &&
@@ -3030,6 +3914,106 @@ async function verifySchedules(
     one(".cycle-tabs button:last-child").click();
     expect(one(".plans-toolbar"), "Keep manual marks");
     window.fetch = fetchSim;
+    resetWriter();
+    one("#new").click();
+    chooseDraft("dot", false);
+    changeText("#prompt", normalTask);
+    one("#scheduleDraft").click();
+    chooseMethod("native");
+    expect(
+      one(".cycle-form .primary").disabled &&
+        one(".cycle-form").textContent.includes(tr("planActivate")),
+      "Connected machine without tracking cannot request native reporting",
+    );
+    choosePlan("agent", "duet");
+    expect(
+      one(".cycle-form .primary").disabled &&
+        one(".cycle-form").textContent.includes(tr("planNativeAuth")),
+      "Disconnected target cannot start native setup",
+    );
+    choosePlan("agent", "muse");
+    choosePlan("frequency", "60");
+    choosePlan("day", tomorrow);
+    choosePlan("clock", "09:10");
+    writeInstruction("x".repeat(3980));
+    expect(
+      one(".cycle-form .primary").disabled &&
+        all(".cycle-form .cycle-warning").some(
+          (x) => !x.hidden && x.textContent === tr("scheduleLong"),
+        ),
+      "Count the English rule in the detail limit without truncation",
+    );
+    writeInstruction(normalTask);
+    const fullRequest = nativePreview();
+    expect(
+      fullRequest.includes("Every 60 min from " + tomorrow + "T09:10:00") &&
+        fullRequest.includes(systemZone) &&
+        fullRequest.includes("current_slot") &&
+        fullRequest.includes("scheduled_for") &&
+        fullRequest.includes("Schedule report | active |") &&
+        fullRequest.split("begin_schedule_run").length === 2 &&
+        fullRequest.includes(normalTask) &&
+        sim.sent.length === sentBefore,
+      "An English preview contains the selected cadence and the real run rule exactly once",
+    );
+    s.tracking = [];
+    await refresh(true);
+    expect(one(".cycle-form .primary").disabled, "Recheck access on refresh");
+    s.tracking = ["muse"];
+    await refresh(true);
+    const oldNow = Date.now,
+      sessionUntil = model.sessionUntil;
+    try {
+      Date.now = () => new Date(tomorrow + "T09:11").getTime();
+      model.sessionUntil = Date.now() + 600000;
+      one(".cycle-form .primary").click();
+      expect(
+        sim.sent.length === sentBefore &&
+          one("#warning").textContent === tr("planNativeShifted") &&
+          nativePreview().includes(tomorrow + "T10:10:00"),
+        "A passed slot updates the preview before dispatch",
+      );
+    } finally {
+      Date.now = oldNow;
+      model.sessionUntil = sessionUntil;
+      updateScheduleTimes();
+    }
+    one(".cycle-form .primary").click();
+    await until(
+      () => !dlg.open && idle() && sim.sent.length === sentBefore + 1,
+      "Send simulated native setup",
+    );
+    const setupBody = sim.sent.at(-1);
+    expect(
+      setupBody.op === "assign" &&
+        setupBody.agent === "muse" &&
+        setupBody.title === "Cloud task" &&
+        setupBody.detail === fullRequest &&
+        setupBody.draft &&
+        !("mode" in setupBody) &&
+        !one("#prompt").value &&
+        !sim.downloads.length &&
+        !sim.unknown.length &&
+        posted.length === 5,
+      "One setup assignment, no extra scheduling, permissions or downloads",
+    );
+    const setupRecord = {
+      ...setupBody,
+      id: "local-" + setupBody.draft,
+      status: "queued",
+      updated: Date.now(),
+    };
+    s.tasks.push(setupRecord);
+    await refresh(true);
+    expect(
+      splitScheduledText(setupRecord)?.body === normalTask &&
+        !splitScheduledText({
+          ...setupRecord,
+          detail: fullRequest + "\nExtra",
+        }),
+      "Display the original task and only collapse the exact English template",
+    );
+    s.tasks.pop();
     delete s.schedules;
   } finally {
     window.fetch = original;

@@ -1,12 +1,21 @@
 # Changes
 
-## 0.14.0 · Unreleased
+## 0.20.2 · Unreleased
+
+- Start a new chat from the sidebar, collapse task groups and browse recent runs by schedule. Search across loaded tasks, computers, file names, schedules and history.
+- Send consecutive messages on direct assignments, including before pickup. Follow up on completed work in the original thread. The Worker exposes pending replies in order and retains the latest reply for older clients.
+- Allow, retry or decline pairing from the computer directory. See when authorization completes and set up optional Grok webhook notifications.
+- Choose timed dispatch, a setup request to the assistant’s app, or tracking of an existing schedule.
+- Add the new icon and skippable Solo OFF animation on Mac and in the browser. Honor reduced motion and keep English, Traditional Chinese, Simplified Chinese and Spanish labels. Windows remains a browser preview.
+- Update the local board and Worker together to use the new conversation and pairing features. The existing four database migrations are unchanged.
+
+## 0.14.0 · Initial source snapshot
 
 - Open the local board in a browser on Windows 11 (preview) and macOS with `node local.mjs`. Use `start.cmd` on Windows or `start.command` on Mac. The native Mac app remains optional.
 - Add Windows keyboard shortcuts, file name and permission checks, and a Windows CI job.
 - Package the local workspace, local owner MCP, Worker, all four D1 migrations, scheduled dispatch and optional file transfers together as MiceCrew.
 - Guide deployment through Codex with a local preview, explicit stages and in-place upgrades.
-- Use English for agent instructions and MCP tools in both interface languages.
+- Use English for agent instructions and MCP tools in all interface languages.
 - Start with text only, then add private R2 storage to the same workspace. Verify an owner session and schema without reading tasks.
 - Include English, Traditional Chinese, Simplified Chinese and Spanish interfaces and READMEs. Switch languages from the sidebar without changing tasks or English agent instructions. Add localized Mac menus, pairing pages, demo screenshots and translation tests.
 

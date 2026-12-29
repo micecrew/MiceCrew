@@ -524,10 +524,15 @@ function grantSignature() {
       m.agent,
       model.agents[m.agent],
       m.remote,
+      m.cloudName,
+      m.cloudVersion,
+      model.connections.includes(m.agent),
       authorized(m.agent),
       model.expired.includes(m.agent),
       model.armed.find((x) => x.agent === m.agent)?.armed,
       model.requests.find((x) => x.agent === m.agent)?.id,
+      model.authorizing?.find((x) => x.agent === m.agent)?.until,
+      model.hooks.some((x) => x.agent === m.agent),
     ]),
   );
 }
@@ -545,7 +550,7 @@ function syncToggle(agent) {
   const control = btn(
     "",
     async () => {
-      if (busy || !authorized(agent)) return;
+      if (busy || !control.isConnected || !authorized(agent)) return;
       const enabled = !model.tracking.includes(agent);
       control.setAttribute("aria-busy", "true");
       updateSyncToggle(control);
@@ -575,34 +580,7 @@ function syncToggle(agent) {
 }
 function syncAuthorizationDialogs() {
   if (!dlg.open) return;
-  const current = content.querySelector(".granted-machines");
-  if (current && current.dataset.signature !== grantSignature()) {
-    const open = content.querySelector(".grant-row[open]")?.dataset.machine;
-    const expanded =
-      content
-        .querySelector(".show-other-machines")
-        ?.getAttribute("aria-expanded") === "true";
-    const previous = new Map(
-      [...current.querySelectorAll(".grant-row")].map((d) => [
-        d.dataset.machine,
-        d,
-      ]),
-    );
-    setup(open);
-    // Keep untouched controls (including an in-progress notification form)
-    // when a different computer finishes pairing.
-    for (const row of content.querySelectorAll(
-      ".granted-machines .grant-row",
-    )) {
-      const old = previous.get(row.dataset.machine);
-      if (old && old.querySelector("form") && row.querySelector("form")) {
-        row.querySelector("form").replaceWith(old.querySelector("form"));
-        row.open = old.open;
-      }
-    }
-    if (expanded && $("otherMachines")?.hidden)
-      content.querySelector(".show-other-machines").click();
-  }
+  content.querySelector(".connection-settings")?.sync();
   // Permissions can change without a new OAuth grant. Keep focus and form drafts.
   for (const control of content.querySelectorAll(".sync-toggle"))
     updateSyncToggle(control);
@@ -645,162 +623,497 @@ function setup(which) {
       );
     return;
   }
-  modal(
-    tr("connections"),
-    el(
-      "small",
-      model.sessionUntil
-        ? tr("sessionHelp", {
-            time: new Date(model.sessionUntil).toLocaleString(locale()),
-          })
-        : tr("signedIn"),
-    ),
-  );
-  const connect = {
-    muse: tr("museSetup"),
-    duet: tr("duetSetup"),
-    grok: tr("grokSetup"),
-    dot: tr("dotSetup"),
-  };
-  const granted = el("section", "", "granted-machines");
-  const others = el("section", "", "other-machines");
-  others.id = "otherMachines";
-  const more = btn("", () => showOthers(others.hidden), "show-other-machines");
-  more.setAttribute("aria-controls", others.id);
-  function showOthers(show) {
-    others.hidden = !show;
-    more.setAttribute("aria-expanded", String(show));
-    more.replaceChildren(
-      icon("arrow"),
-      tr(show ? "hideOtherGrants" : "manageOtherGrants", {
-        n: others.querySelectorAll(".grant-row").length,
-      }),
-    );
+  if (!which || !machineById(which) || isArchived(which)) {
+    if (dlg.open) dlg.close();
+    go("machines");
+    return;
   }
-  for (const m of availableMachines()) {
-    const a = m.agent,
-      name = model.agents[a];
-    const d = el("details", "", "grant-row");
-    d.dataset.machine = a;
-    d.open = a === which;
-    const seen = model.seen.find((x) => x.agent === a)?.seen;
-    const [state, kind] = connection(a);
-    const summary = el("summary");
-    const status = el("span", state, "connection " + kind);
-    status.dataset.agent = a;
-    if (authorized(a)) status.title = tr("grantHint");
-    summary.append(icon("arrow"), avatar(a), computerLabel(a, "b"), status);
-    summary.title = name;
-    d.append(summary);
-    if (authorized(a)) {
-      const card = el("div", "", "grant-card");
-      card.append(d, syncToggle(a));
-      granted.append(card);
-    } else others.append(d);
-    if (!m.remote) {
-      d.append(
-        el("p", tr(model.multiMachine ? "localTargetHint" : "requiresUpgrade")),
-      );
-      if (model.multiMachine)
-        d.append(
-          btn(tr("registerMachine"), () => registerDialog(m), "primary"),
-        );
-      continue;
-    }
-    d.append(el("p", connect[m.provider]));
-    if (m.cloudName && m.name !== m.cloudName) {
-      d.append(el("small", tr("matchCloud", { name: m.cloudName })));
-      if (m.cloudVersion)
-        d.append(btn(tr("renameCloud"), () => registerDialog(m)));
-    }
-    if (seen) d.append(el("small", tr("lastContact", { time: time(seen) })));
-    if (model.hooks.some((h) => h.agent === a))
-      d.append(el("small", tr("hookEnabled")));
-    if (model.expired.includes(a)) {
-      d.append(el("p", tr("revokeFirst")));
-    } else if (!model.connections.includes(a)) {
-      const armed = model.armed.find((v) => v.agent === a);
-      const other = [...model.armed, ...model.requests].find(
-        (x) => x.agent !== a && providerFor(x.agent) === m.provider,
-      );
-      if (other && !armed)
-        d.append(
-          el(
-            "small",
-            tr("samePlatformBusy", { name: model.agents[other.agent] }),
-          ),
-        );
-      else if (!model.requests.some((r) => r.agent === a))
-        d.append(
-          btn(
-            armed
-              ? tr("pairingUntil", { time: time(armed.armed) })
-              : tr("openPairing"),
-            () => {
-              send({ op: armed ? "revoke" : "arm", agent: a });
-            },
-            "primary",
-          ),
-        );
-    }
+  connectionSettings(which);
+}
+
+// Pairing is displayed only from the owner's current snapshot. Never persist
+// a pairing ID or an OAuth code in preferences, URLs or copied instructions.
+function pairingStage(a) {
+  if (authorized(a)) return { step: "done" };
+  const request = model.requests.find((r) => r.agent === a);
+  if (request) return { step: "review", until: request.until, request };
+  const finishing = model.authorizing?.find((r) => r.agent === a);
+  if (finishing) return { step: "finishing", until: finishing.until };
+  const open = model.armed.find((r) => r.agent === a);
+  if (open) return { step: "connect", until: open.armed };
+  return { step: "ready" };
+}
+function pairingCopy(label, value) {
+  const action = btn(
+    tr(label),
+    async () => {
+      try {
+        await navigator.clipboard.writeText(value);
+        action.replaceChildren(icon("check"), tr("pathCopied"));
+        setTimeout(() => action.replaceChildren(icon("copy"), tr(label)), 1700);
+      } catch {
+        // Some WebKit configurations require copying from selected text.
+        let text = action.parentElement?.nextElementSibling;
+        if (!text?.matches(".pair-manual-copy")) {
+          text = el("textarea", "", "pair-manual-copy");
+          text.readOnly = true;
+          text.setAttribute("aria-label", tr(label));
+          action.parentElement?.after(text);
+        }
+        text.value = value;
+        text.select();
+        error(tr("manualCopy"));
+      }
+    },
+    "pair-copy",
+  );
+  action.prepend(icon("copy"));
+  return action;
+}
+function pairingFlow(m, state, interrupted, choose, manage) {
+  const a = m.agent,
+    name = model.agents[a],
+    app = providerNames[m.provider],
+    { step, until, request } = state;
+  const flow = el("section", "", "pair-flow");
+  flow.dataset.step = step;
+  flow.dataset.machine = a;
+  const who = box(avatar(a), el("strong", name));
+  who.className = "pair-identity";
+  if (m.cloudName && m.cloudName !== name)
+    who.append(el("small", tr("matchCloud", { name: m.cloudName })));
+  const progress = el("ol", "", "pair-steps");
+  progress.setAttribute("aria-label", tr("newConnection"));
+  const phase = ["ready", "connect", "review"].indexOf(step);
+  for (const [index, key] of [
+    "pairStepOpen",
+    "pairStepConnect",
+    "compareCode",
+  ].entries()) {
+    const past = phase < 0 || index < phase;
+    const item = el("li", "", past ? "complete" : "");
+    const dot = el("span", past ? "" : String(index + 1));
+    if (past) dot.append(icon("check"));
+    if (index === phase) item.setAttribute("aria-current", "step");
+    item.append(dot, tr(key));
+    progress.append(item);
+  }
+  const head = el("h3", "", "pair-title");
+  head.setAttribute("role", "status");
+  const body = el("div", "", "pair-body");
+  body.append(head);
+  const line = (key, args) => body.append(el("p", tr(key, args)));
+  const actions = el("div", "", "pair-actions");
+  const post = async (payload) => {
+    if (busy || !flow.isConnected || !dlg.open) return;
+    const now = pairingStage(a);
     if (
-      m.provider === "grok" &&
-      model.connections.includes(a) &&
-      !model.expired.includes(a)
-    )
-      d.append(
-        form(
-          "grok",
-          tr("saveGrok"),
-          { agent: a },
-          field(tr("routineUrl"), "url", "url", 2500),
-          field(tr("hookKey"), "secret", "password", 1000),
-        ),
-        el("small", tr("hookHelp")),
-      );
-    if (model.hooks.some((h) => h.agent === a))
-      d.append(btn(tr("removeHook"), () => send({ op: "unhook", agent: a })));
-    if (model.connections.includes(a))
-      d.append(
-        btn(tr("revoke"), () => {
-          if (confirm(tr("confirmRevoke"))) send({ op: "revoke", agent: a });
-        }),
-      );
-  }
-  const heading = box(
-    el("b", tr("grantCount", { n: granted.childElementCount })),
-    el("small", tr("grantLegend")),
-  );
-  heading.classList.add("grant-heading");
-  granted.dataset.signature = grantSignature();
-  content.append(heading, granted);
-  if (!granted.childElementCount) granted.append(el("small", tr("grantEmpty")));
-  else {
-    const help = el("small", "", "sync-help");
-    help.id = "syncHelp";
-    help.append(tr("syncHelp"), el("span", tr("syncScope")));
-    content.append(help);
-  }
-  const address = el(
-    "code",
-    model.origin ? model.origin + "/mcp" : tr("noMcp"),
-  );
-  const help = el("details", "", "connection-help");
-  help.append(el("summary", tr("commonRules")));
-  if (others.childElementCount) {
-    others.prepend(
-      el("p", model.origin ? tr("pairHelp") : tr("noAddress")),
-      address,
+      now.step !== step ||
+      now.until !== until ||
+      now.request?.id !== request?.id ||
+      (until && until <= Date.now())
+    ) {
+      await refresh(true);
+      return;
+    }
+    $("warning").textContent = "";
+    await send(payload);
+  };
+  let stop;
+  if (step === "ready") {
+    head.textContent = tr(interrupted ? "pairEnded" : "pairFirst");
+    line("pairFirstHelp", { app });
+    if (m.provider === "grok") body.append(grokNotice("pairGrokOverview"));
+    const other = availableMachines().find(
+      (x) =>
+        x.agent !== a &&
+        x.provider === m.provider &&
+        pairingStage(x.agent).until,
     );
-    content.append(more, others);
-    showOthers(!!which && !authorized(which));
-  } else help.append(address);
-  help.append(el("p", assistantInstructions, "example"));
-  content.append(help);
-  if (which)
-    content
-      .querySelector(".grant-row[open]")
-      ?.scrollIntoView({ block: "nearest" });
+    if (other) {
+      line("samePlatformBusy", { name: model.agents[other.agent] });
+      actions.append(
+        btn(tr("pairContinue", { name: model.agents[other.agent] }), () =>
+          choose(other.agent),
+        ),
+      );
+    } else if (!model.origin) line("noAddress");
+    else {
+      actions.append(
+        btn(
+          tr("openPairing"),
+          () => post({ op: "arm", agent: a }),
+          "primary open-pairing",
+        ),
+      );
+      body.append(el("small", tr("pairOneAccount")));
+    }
+  } else if (step === "connect") {
+    head.textContent = tr("pairConnectNow", { app });
+    line(m.provider === "grok" ? "pairGrokHelp" : "pairAppHelp", { app });
+    const url = model.origin + "/mcp";
+    const address = el("div", "", "pair-address");
+    const copies = el("div", "", "pair-copies");
+    copies.append(
+      pairingCopy("pairCopyURL", url),
+      pairingCopy("pairCopyPrompt", assistantText.setup(url)),
+    );
+    address.append(el("code", url), copies);
+    body.append(address, el("small", tr("pairRetryHelp")));
+    stop = btn(
+      tr("closePairing"),
+      () => post({ op: "closePairing", agent: a, armed: until }),
+      "link",
+    );
+  } else if (step === "review") {
+    head.textContent = tr("pairCheckNow");
+    const key = el("div", request.label, "pair-code");
+    key.setAttribute("aria-label", tr("compareCode") + " " + request.label);
+    body.append(key);
+    line("checkBoth");
+    const detail = el("details", "", "pair-meta");
+    detail.append(
+      el("summary", tr("pairCallback")),
+      el("code", request.callback),
+    );
+    body.append(detail);
+    // Bind this click to the exact request displayed, even when the user
+    // has two machines from the same service.
+    actions.append(
+      btn(
+        tr("pairDeny"),
+        () => post({ op: "closePairing", agent: a, id: request.id }),
+        "decline-pairing",
+      ),
+      btn(
+        tr("codesMatch"),
+        () => post({ op: "approve", id: request.id }),
+        "primary approve-pairing",
+      ),
+    );
+  } else if (step === "finishing") {
+    head.textContent = tr("pairFinishing");
+    line("pairKeepPage", { app });
+  } else {
+    head.textContent = tr("pairComplete", { name });
+    line("pairDoneHelp");
+    const notified = model.hooks.some((h) => h.agent === a);
+    if (!notified && m.provider === "grok") {
+      body.append(grokNotice("grokSetup"));
+      actions.append(btn(tr("pairLater"), () => manage(), "link"));
+    } else if (!notified) body.append(el("small", tr("pairNotifyNext")));
+    actions.append(
+      btn(
+        tr(!notified && m.provider === "grok" ? "pairSetHook" : "pairManage"),
+        () => manage(a, !notified && m.provider === "grok"),
+        "primary",
+      ),
+    );
+  }
+  flow.append(who, progress, body);
+  if (until) {
+    flow.dataset.until = String(until);
+    const clock = el("time", "", "pair-clock");
+    clock.dateTime = new Date(until).toISOString();
+    clock.title = time(until);
+    const info = el("div", "", "pair-live");
+    const reload = square("refresh", tr("refresh"), async () => {
+      if (busy || loading) return;
+      reload.classList.add("spinning");
+      try {
+        await refresh(true);
+      } finally {
+        reload.classList.remove("spinning");
+      }
+    });
+    info.append(el("span", tr("pairAuto")), clock, reload);
+    if (stop) info.append(stop);
+    flow.append(info);
+  }
+  if (actions.childElementCount) flow.append(actions);
+  return flow;
+}
+
+function connectionSettings(which) {
+  // The directory owns selection. This sheet only manages a single ID,
+  // even when multiple accounts have the same provider and display name.
+  const root = el("section", "", "connection-settings");
+  const notice = el("div", "", "pair-notices");
+  const overview = el("section", "", "connection-overview");
+  const detail = el("section", "", "pair-detail");
+  root.append(notice, overview, detail);
+  modal(tr("connections"), root);
+  const granted = el("section", "", "granted-machines");
+  const help = el("details", "", "connection-help");
+  help.append(
+    el("summary", tr("commonRules")),
+    el("p", tr("instructions"), "example"),
+  );
+  const commonCopy = el("div", "", "pair-copies");
+  commonCopy.append(pairingCopy("copyCommon", assistantText.common));
+  help.append(commonCopy);
+  const sessionInfo = el("small", "", "connection-session");
+  overview.append(granted, help, sessionInfo);
+
+  let focused = "", selected = "", signature = "", lastPoll = 0;
+  function choose(a) {
+    selected = a;
+    detail.replaceChildren();
+    show();
+  }
+  function manage(a, showNotifications = false) {
+    if (!a) return dlg.close();
+    focused = a;
+    selected = "";
+    detail.replaceChildren();
+    show();
+    const notifications = granted.querySelector(".notification-settings");
+    if (showNotifications && notifications) {
+      notifications.open = true;
+      notifications.querySelector("summary").focus();
+    }
+  }
+  function show() {
+    overview.hidden = !!selected;
+    detail.hidden = !selected;
+    $("head").textContent = tr(selected ? "newConnection" : "connections");
+    $("warning").textContent = "";
+    dlg.scrollTop = 0;
+    sync(true);
+  }
+  function sync(force = false) {
+    const next = focused + ":" + grantSignature();
+    sessionInfo.textContent = model.sessionUntil
+      ? tr("sessionHelp", {
+          time: new Date(model.sessionUntil).toLocaleString(locale()),
+        })
+      : tr("signedIn");
+    if (!force && next === signature) return;
+    if (next !== signature) {
+      signature = next;
+      if (focused) {
+        const m = machineById(focused);
+        if (!m || m.archived || (m.remote && !model.connections.includes(focused))) {
+          // A revoked connection must lose its switch and any webhook draft.
+          granted.replaceChildren();
+          focused = "";
+          if (!selected) return dlg.close();
+        } else connectionRow(granted, m);
+      }
+    }
+    if (selected && !cloudTarget(selected))
+      return focused ? manage(focused) : dlg.close();
+    notice.replaceChildren();
+    for (const m of availableMachines()) {
+      const a = m.agent;
+      if (a === selected || !pairingStage(a).until) continue;
+      const button = btn("", () => choose(a), "pair-resume");
+      button.append(
+        avatar(a),
+        computerLabel(a),
+        el("span", connection(a)[0]),
+        icon("arrow"),
+      );
+      notice.append(button);
+    }
+    if (selected) {
+      const old = detail.querySelector(".pair-flow");
+      const state = pairingStage(selected);
+      const ended =
+        old && old.dataset.until && Number(old.dataset.until) <= Date.now();
+      const topChanged = !old || old.dataset.step !== state.step;
+      const flow = pairingFlow(machineById(selected), state, ended, choose, manage);
+      detail.replaceChildren(flow);
+      if (focused) {
+        const back = btn(model.agents[focused], () => manage(focused), "link pair-back");
+        back.prepend(icon("back"));
+        detail.prepend(back);
+      }
+      if (topChanged) dlg.scrollTop = 0;
+    }
+    root.tick();
+  }
+  root.sync = sync;
+  root.tick = () => {
+    const flow = detail.querySelector(".pair-flow[data-until]");
+    const now = Date.now();
+    if (flow) {
+      const left = Math.max(
+        0,
+        Math.ceil((Number(flow.dataset.until) - now) / 1000),
+      );
+      const mmss = [Math.floor(left / 60), left % 60]
+        .map((n) => String(n).padStart(2, "0"))
+        .join(":");
+      flow.querySelector("time").textContent = left ? mmss : tr("pairTimedOut");
+      flow.querySelector(".pair-live span").textContent = reconnecting
+        ? tr("reconnecting")
+        : tr("pairAuto");
+      if (!left)
+        for (const button of flow.querySelectorAll("button:not(.square)"))
+          button.disabled = true;
+    }
+    // Only poll faster while waiting for a real handoff in this dialog.
+    if (
+      (flow || notice.childElementCount) &&
+      !reconnecting &&
+      !busy &&
+      !loading &&
+      !document.hidden &&
+      now - Math.max(lastRefresh || 0, lastPoll) >= 2500
+    ) {
+      lastPoll = now;
+      refresh();
+    }
+  };
+  if (cloudTarget(which) && !authorized(which) && !model.expired.includes(which))
+    choose(which);
+  else manage(which);
+}
+
+function grokNotice(key) {
+  const note = el("div", "", "hook-note");
+  note.append(el("b", tr("hookOptional")), el("span", tr(key)));
+  return note;
+}
+
+function grokSettings(agent, enabled) {
+  const section = el("section", "", "hook-setup");
+  const step = (n, title, text) => {
+    const part = el("div", "", "hook-step");
+    part.append(el("span", n), el("b", tr(title)), el("p", tr(text)));
+    return part;
+  };
+  const url = field(tr("routineUrl"), "url", "url", 2500);
+  const key = field(tr("hookKey"), "secret", "password", 1000);
+  url.lastChild.placeholder = "https://…";
+  url.lastChild.spellcheck = false;
+  key.lastChild.autocomplete = "off";
+  const f = form("grok", tr("saveGrok"), { agent }, url, key);
+  f.classList.add("hook-form");
+  f.dataset.machine = agent;
+  f.onsubmit = (event) => {
+    event.preventDefault();
+    if (busy || !dlg.open || !f.isConnected || !authorized(agent)) return;
+    const secret = key.lastChild.value.trim().replace(/^Bearer\s+/i, "");
+    send({ op: "grok", agent, url: url.lastChild.value.trim(), secret });
+  };
+  const privacy = el("small", tr("hookHelp"));
+  if (enabled) {
+    const edit = el("details", "", "hook-edit");
+    edit.append(
+      el("summary", tr("hookEdit")),
+      el("p", tr("hookUpdateHint")),
+      f,
+      privacy,
+    );
+    const copy = el("div", "", "pair-copies");
+    copy.append(pairingCopy("hookRuleCopy", grokRunRule));
+    section.append(
+      el("p", tr("hookSaved")),
+      el("small", tr("hookRuleHelp")),
+      copy,
+      edit,
+    );
+  } else {
+    const first = step("1", "hookSetupTitle", "hookSetupBody");
+    const copy = el("div", "", "pair-copies");
+    copy.append(pairingCopy("pairHookCopy", assistantText.routine));
+    first.append(copy);
+    const second = step("2", "hookFieldsTitle", "hookFieldsHelp");
+    second.append(f, privacy);
+    section.append(grokNotice("grokSetup"), first, second);
+  }
+  return section;
+}
+
+function connectionRow(granted, m) {
+  const a = m.agent;
+  const paired = authorized(a);
+  const old = granted.querySelector(".grant-row");
+  const same = old?.dataset.machine === a;
+  const focus = document.activeElement;
+  const [state, kind] = connection(a);
+  const status = el("span", state, "connection " + kind);
+  status.dataset.agent = a;
+  const d = el("section", "", "grant-row");
+  d.dataset.machine = a;
+  const seen = model.seen.find((x) => x.agent === a)?.seen;
+  const summary = el("div", "", "connection-identity");
+  if (paired) status.title = tr("grantHint");
+  const notified = model.hooks.some((h) => h.agent === a);
+  const label = el("span", "", "connection-name");
+  label.append(computerLabel(a, "b"));
+  const provider = providerNames[m.provider];
+  const context = [model.agents[a] !== provider && provider, m.project].filter(Boolean);
+  if (context.length) label.append(el("small", context.join(" · "), "cut"));
+  summary.append(avatar(a), label, status);
+  summary.title = model.agents[a];
+  d.append(summary);
+  if (!m.remote) {
+    d.append(el("p", tr(model.multiMachine ? "localTargetHint" : "requiresUpgrade")));
+    if (model.multiMachine)
+      d.append(btn(tr("registerMachine"), () => registerDialog(m), "primary"));
+    granted.replaceChildren(d);
+    return;
+  }
+  if (paired) {
+    const syncHelp = el("small", "", "sync-help");
+    syncHelp.id = "syncHelp";
+    syncHelp.append(tr("syncHelp"), el("span", tr("syncScope")));
+    d.append(syncToggle(a), syncHelp);
+  }
+  if (paired || notified) {
+    const instant = ["grok", "dot"].includes(m.provider) || notified;
+    const notifications = el("details", "", "notification-settings");
+    notifications.open = same && !!old.querySelector(".notification-settings[open]");
+    const heading = el("summary", tr(instant ? "instantNotice" : "autoPickup"));
+    if (instant) {
+      const hint = el("span", tr(notified ? "hookOn" : "hookOff"), "hook-status");
+      hint.dataset.configured = String(notified);
+      heading.append(hint);
+    }
+    notifications.append(heading);
+    if (paired && m.provider === "grok")
+      notifications.append(grokSettings(a, notified));
+    else if (paired && !notified) {
+      const instructions = { muse: "museSetup", duet: "duetSetup", dot: "dotSetup" };
+      if (instructions[m.provider])
+        notifications.append(el("p", tr(instructions[m.provider])));
+    }
+    if (notified)
+      notifications.append(btn(tr("removeHook"), () => {
+        if (m.provider !== "grok" || confirm(tr("hookRemoveConfirm")))
+          send({ op: "unhook", agent: a });
+      }));
+    d.append(notifications);
+  }
+  if (m.cloudName && m.name !== m.cloudName) {
+    d.append(el("small", tr("matchCloud", { name: m.cloudName })));
+    if (m.cloudVersion)
+      d.append(btn(tr("renameCloud"), () => registerDialog(m)));
+  }
+  if (model.expired.includes(a)) d.append(el("p", tr("revokeFirst")));
+  const access = box();
+  access.classList.add("device-access");
+  if (seen) access.append(el("small", tr("lastContact", { time: time(seen) })));
+  if (model.connections.includes(a))
+    access.append(
+      btn(tr("revoke"), () => {
+        if (confirm(tr("confirmRevoke"))) send({ op: "revoke", agent: a });
+      }, "disconnect"),
+    );
+  if (access.childElementCount) d.append(access);
+  // Keep an unfinished webhook draft in memory only for the same live grant.
+  const form = paired && same && old.querySelector(".hook-form");
+  if (form && !!old.querySelector(".hook-edit") === !!d.querySelector(".hook-edit")) {
+    if (old.querySelector(".hook-edit")?.open)
+      d.querySelector(".hook-edit").open = true;
+    d.querySelector(".hook-form")?.replaceWith(form);
+  }
+  granted.replaceChildren(d);
+  if (focus?.isConnected && granted.contains(focus))
+    focus.focus({ preventScroll: true });
 }
 
 // File objects live only in the open dialog. Both send paths use this picker.
@@ -1411,15 +1724,14 @@ function showRecipients(local = localDraft()) {
   };
   search.oninput = load;
   const manage = btn(
-    tr(local ? "machines" : "connections"),
+    tr("machines"),
     () => {
       closeRecipient();
-      if (local) go("machines");
-      else setup();
+      go("machines");
     },
     "manage-targets",
   );
-  manage.prepend(icon(local ? "computers" : "gear"));
+  manage.prepend(icon("computers"));
   menu.append(manage);
   load();
   (options.length > 4
@@ -1564,7 +1876,7 @@ function renderWriter() {
   } else
     picker.append(
       icon(local ? "local" : "computers"),
-      el("span", tr(local ? "chooseLocal" : "jumpTo"), "cut"),
+      el("span", tr(local ? "chooseLocal" : "dispatchRecipient"), "cut"),
     );
   picker.append(icon("down"));
   setLabel(
@@ -1613,13 +1925,36 @@ function renderWriter() {
   autosize(promptBox);
   renderHighlights();
 }
-let activityFolded = false;
-function renderHighlights() {
-  const region = $("highlights");
-  region.replaceChildren();
-  if (scheduleAlertCount()) {
+function renderAttention(region, now) {
+  const waiting = model.tasks.filter(needs).length;
+  const pending = pendingResults();
+  const alerts = scheduleAlertCount();
+  if (waiting) {
+    const reply = btn(
+      tr("attentionTasks", { n: waiting }),
+      () => go("inbox"),
+      "attention-tasks",
+    );
+    reply.prepend(icon("question"));
+    region.append(reply);
+  }
+  if (pending.length) {
+    const urgent = pending.filter((f) => f.expires - now < dayMs).length;
+    const files = btn(
+      tr("attentionFiles", { n: pending.length }),
+      () => go("files"),
+      "attention-files",
+    );
+    files.prepend(icon("download"));
+    if (urgent) {
+      files.append(el("span", tr("attentionExpiry", { n: urgent })));
+      files.title = tr("urgentResults", { n: urgent });
+    }
+    region.append(files);
+  }
+  if (alerts) {
     const notice = btn(
-      tr("planAlerts", { n: scheduleAlertCount() }),
+      tr("attentionPlans", { n: alerts }),
       () => {
         go("schedules");
         planView.filter = "attention";
@@ -1628,9 +1963,24 @@ function renderHighlights() {
       "cycle-notice",
     );
     notice.prepend(icon("calendar"));
-    notice.append(icon("arrow"));
     region.append(notice);
   }
+  if (hasFiles() && model.storage.used >= model.storage.limit * 0.8) {
+    const n = Math.floor((model.storage.used / model.storage.limit) * 100);
+    const warning = btn(
+      tr("spaceWarning", { n }),
+      () => go("files"),
+      "attention-storage",
+    );
+    warning.prepend(icon("cloud"));
+    region.append(warning);
+  }
+  region.hidden = !region.childElementCount;
+}
+let activityFolded = false;
+function renderHighlights() {
+  const region = $("highlights");
+  region.replaceChildren();
   const local = !!model.local;
   const active = local
     ? availableMachines().filter((m) =>
@@ -1903,6 +2253,7 @@ function chooseTaskToMark() {
 function editSchedule(t = null, adding = false) {
   if (!model || preview || busy || quickSending) return;
   const existing = t ? scheduleMarks.get(markKey(t)) : draftSchedule;
+  const fileRequest = !t && !localDraft() && !!draftBatch?.selected();
   const fromBot = t && scheduleOf(t);
   const base = existing ||
     (fromBot
@@ -2055,7 +2406,9 @@ function editSchedule(t = null, adding = false) {
           : "browserMarkHint"
         : localDraft()
           ? "localScheduleWillSend"
-          : "scheduleWillSend",
+          : fileRequest
+            ? "scheduleWithFiles"
+            : "scheduleWillSend",
     ),
   );
   const details = el("details", "", "plan-preview");
@@ -2150,7 +2503,9 @@ function editSchedule(t = null, adding = false) {
             ? "editMark"
             : "schedEditTab"
           : "markSchedule"
-        : "scheduleRequest",
+        : fileRequest
+          ? "requestFromAI"
+          : "scheduleRequest",
     ),
     form,
   );
@@ -2186,6 +2541,7 @@ function canScheduleFromWriter() {
 }
 function updatePlanTools() {
   const b = $("scheduleDraft");
+  const fileRequest = !localDraft() && !!draftBatch?.selected();
   b.disabled = quickSending;
   b.setAttribute("aria-pressed", String(!!draftSchedule));
   b.replaceChildren(
@@ -2194,7 +2550,13 @@ function updatePlanTools() {
       "span",
       draftSchedule
         ? scheduleSummary(draftSchedule)
-        : tr(canScheduleFromWriter() ? "schedule" : "planRequestsOnly"),
+        : tr(
+            fileRequest
+              ? "requestFromAI"
+              : canScheduleFromWriter()
+                ? "schedule"
+                : "planRequestsOnly",
+          ),
       "cut",
     ),
   );
@@ -2202,7 +2564,13 @@ function updatePlanTools() {
     b,
     draftSchedule
       ? scheduleSummary(draftSchedule) + " · " + draftSchedule.zone
-      : tr(canScheduleFromWriter() ? "planNew" : "scheduleRequest"),
+      : tr(
+          fileRequest
+            ? "requestFromAI"
+            : canScheduleFromWriter()
+              ? "planNew"
+              : "scheduleRequest",
+        ),
   );
   $("composePlus").disabled = quickSending;
   setLabel($("composePlus"), tr("composeTools"));

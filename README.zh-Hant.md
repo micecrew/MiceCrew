@@ -20,7 +20,7 @@
   <a href="README.md">English</a> · <strong>繁體中文</strong> · <a href="README.zh-Hans.md">简体中文</a> · <a href="README.es.md">Español</a>
 </p>
 
-![MiceCrew 在 macOS 上的示範看板，依進度排列多個助理帳號的任務](docs/board-zh.png)
+![MiceCrew  的示範看板，依進度排列多個助理帳號的任務](docs/board-zh.png)
 
 如果你同時用兩個 Dot 帳號，可以把它們分別取名為「個人」和「工作」，記下各自負責的專案。每天先看「等我處理」，回覆需要你決定的問題。打開任務，就能從原始要求一路看到最後交付的檔案。
 
@@ -34,14 +34,16 @@ node local.mjs
 
 工作台會在預設瀏覽器開啟。第一次試用免裝 npm 套件，也不用帳號或 API 金鑰。想直接用滑鼠開啟，可以雙擊下表的檔案。
 
-| 平台 | 啟動檔 | 新增任務 / 搜尋 | 使用方式 |
+| 平台 | 啟動檔 | 新對話 / 搜尋 | 使用方式 |
 | --- | --- | --- | --- |
 | [Windows 11](docs/WINDOWS.md#繁體中文) | `start.cmd` | `Alt+N` / `Alt+K` | 瀏覽器預覽版 |
 | [macOS 14 以上](desktop/README.md) | `start.command` | `⌘N` / `⌘K` | 瀏覽器或選用原生 App |
 
-1. 點「連線與權限」旁的 **⋯** 切換語言，或選「示範看板」試看任務和排程。示範期間不會送出任何工作。
-2. 退出示範後，點「新增任務」，選擇一台電腦，輸入工作再按 **Enter**。本機模式由你自己記錄進度。
+1. 在側欄下方切換語言。按齒輪選「示範看板」，就能試看任務和排程。示範期間不會送出工作。
+2. 退出示範後，點「新對話」，選擇一台電腦，輸入工作再按 **Enter**。本機模式由你自己記錄進度。
 3. 在終端機按 **Ctrl+C** 停止。從同一個資料夾重開，就能看到剛才儲存的任務。
+
+點一下開場動畫或按 **Esc** 可以略過。系統開啟「減少動態效果」時，會直接進入工作台。搜尋範圍包括已載入的任務、檔名、排程、電腦和歷史紀錄，不讀取附件內容。
 
 已儲存的任務放在 `local-data/drafts.sqlite`，輸入框裡尚未送出的內容只保留到這次工作階段結束。請勿分享啟動網址。Mac 使用者若想用獨立視窗，可以安裝 Xcode 命令列工具，執行 `./desktop/build.sh`，再開啟專案內的 `MiceCrew.app`。
 
@@ -54,6 +56,8 @@ node local.mjs
 | [定時派工或追蹤原平台的排程](SCHEDULES.md) | — | Worker + D1 |
 | [傳送附件和下載成果](ATTACHMENTS.md) | — | 選用私人 R2 儲存桶 |
 
+一般派工可以在助理接單前連續補充訊息，也能在執行中或完成後直接追問。追問會重新開啟原任務，保留回報與檔案紀錄。要交辦另一件事，請選「新對話」。
+
 每個工作台有**一位管理者**，可以配對多個助理帳號。原始碼包含本機工作台、管理端 MCP、Cloudflare Worker、資料庫遷移和部署工具。Cloudflare 與各 AI 服務可能另外收費。
 
 ## 連接第一台助理
@@ -63,7 +67,7 @@ node local.mjs
 > Help me deploy MiceCrew to my Cloudflare account. Start with a local check and show me the plan before making any cloud changes.
 
 1. 先從[純文字派工](docs/CODEX.md)開始。用 Cloudflare Access 保護 `/admin`，只允許你本人的完整 Email。之後要用附件再加開 R2。
-2. 登入工作台，在「連線與權限」中[配對一個帳號](docs/PAIRING.md)，核對兩邊的配對碼。
+2. 登入後開啟「電腦管理」，在目標電腦旁按「配對」，照[配對指南](docs/PAIRING.md)核對兩邊的配對碼。
 3. 派一筆只需回覆 `MICE-OK` 的測試任務，請助理主動查收。在看板確認回報後，再設定自動通知或定時收件。
 
 助理在原本的 App 執行工作，派工入列後仍須由對方取件。內建的連線設定涵蓋 ChatGPT Dot、Claude Duet、Grok Bot 和 Meta Muse。實際能否連線取決於帳號權限、遠端 MCP 支援和 OAuth 回呼設定。

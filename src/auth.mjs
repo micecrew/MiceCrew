@@ -5,8 +5,8 @@ import {
   CompactEncrypt,
   compactDecrypt,
 } from "jose";
-import { check, hash, key, str } from "./tools.mjs";
-import { timingSafeEqual } from "node:crypto";
+import { agents, check, hash, key, str } from "./tools.mjs";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { Buffer } from "node:buffer";
 const callbacks = {
   muse: ["https://agent.meta.ai/api/hatch/oauth/callback"],
@@ -152,10 +152,55 @@ const audience = (e, b) =>
   !b.resource || [e.ORIGIN, e.ORIGIN + "/mcp"].includes(b.resource);
 const htmlName = (name) =>
   name.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-const page = (name, code, copy) =>
-  `<!doctype html><html lang="${copy.lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="refresh" content="4;url=/confirm"><title>${copy.title}</title><h1>${htmlName(name)} · ${copy.code}　${code}</h1><p>${copy.verify}</p></html>`;
+const pairStyle = `
+:root{color-scheme:light dark;font:15px/1.6 system-ui,sans-serif}
+body{min-height:100svh;display:grid;place-items:center;margin:0}
+main{width:min(390px,86%);padding:22px 0;overflow-wrap:anywhere}
+header{display:flex;align-items:center;gap:9px;font-weight:650;font-size:14px}
+header:before{content:"";width:10px;height:10px;border-radius:50%;background:#18ab80}
+h1{font-size:22px;line-height:1.35;margin:22px 0 12px}
+p{margin:12px 0}small{opacity:.76;display:block}
+code{display:block;text-align:center;font:600 clamp(20px,7vw,30px)/1.7 ui-monospace,monospace;letter-spacing:.12em;padding:14px 6px;border-radius:14px;background:color-mix(in srgb,CanvasText 6%,Canvas)}
+a{display:block;font-weight:600;border-radius:12px;background:CanvasText;color:Canvas;text-decoration:none;text-align:center;padding:11px;margin:18px 0}
+`;
+export const pairStyleHash = createHash("sha256")
+  .update(pairStyle)
+  .digest("base64");
+function pairingPage(copy, status, name, title, body, ticket) {
+  const refresh =
+    status === 200
+      ? '<meta http-equiv="refresh" content="4;url=/confirm">'
+      : "";
+  return new Response(
+    `<!doctype html><html lang="${copy.lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${refresh}<title>MiceCrew · ${title}</title><style>${pairStyle}</style><main><header>MiceCrew${name ? " · " + htmlName(name) : ""}</header><h1>${title}</h1>${body}</main></html>`,
+    {
+      status,
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        ...(ticket
+          ? {
+              "Set-Cookie":
+                "__Host-pair=" +
+                ticket +
+                "; Path=/; Max-Age=300; Secure; HttpOnly; SameSite=Lax",
+            }
+          : {}),
+      },
+    },
+  );
+}
+const page = (copy, name, code, ticket) =>
+  pairingPage(
+    copy,
+    200,
+    name,
+    copy.title,
+    `<p>${copy.code}</p><code>${htmlName(code)}</code><p>${copy.verify}</p><small>${copy.keepOpen}</small>`,
+    ticket,
+  );
 const label = (id) => id.slice(0, 8);
 export async function begin(env, q, req) {
+  const copy = browserCopy(req);
   const c = await open(env, "client", str(q.client_id, 6000));
   check(
     c.urls.includes(q.redirect_uri) &&
@@ -183,24 +228,15 @@ export async function begin(env, q, req) {
   )
     .bind(id, hash(ticket), metadata, now + 300000, c.agent, now)
     .first();
-  const copy = browserCopy(req);
   if (!r)
-    return new Response(copy.closed, {
-      status: 403,
-      headers: { "content-type": "text/plain; charset=utf-8" },
-    });
-  return new Response(
-    page(r.name + " · " + r.agent.slice(0, 8), label(id), copy),
-    {
-      headers: {
-        "Content-Type": "text/html; charset=utf-8",
-        "Set-Cookie":
-          "__Host-pair=" +
-          ticket +
-          "; Path=/; Max-Age=300; Secure; HttpOnly; SameSite=Lax",
-      },
-    },
-  );
+    return pairingPage(
+      copy,
+      403,
+      agents[c.agent],
+      copy.open,
+      `<p>${copy.closed}</p><a href="">${copy.retry}</a><small>${copy.pending}</small>`,
+    );
+  return page(copy, r.name + " · " + r.agent.slice(0, 8), label(id), ticket);
 }
 export async function confirmPair(env, req) {
   const ticket = req.headers
@@ -212,17 +248,14 @@ export async function confirmPair(env, req) {
   )
     .bind(hash(ticket), Date.now())
     .first();
-  check(row);
+  const copy = browserCopy(req);
+  if (!row)
+    return pairingPage(copy, 400, "", copy.ended, "<p>" + copy.resume + "</p>");
   if (!row.approval)
-    return new Response(
-      page(
-        row.name + " · " + row.agent.slice(0, 8),
-        label(row.pair_id),
-        browserCopy(req),
-      ),
-      {
-        headers: { "Content-Type": "text/html; charset=utf-8" },
-      },
+    return page(
+      copy,
+      row.name + " · " + row.agent.slice(0, 8),
+      label(row.pair_id),
     );
   const code = key(),
     q = JSON.parse(row.oauth),

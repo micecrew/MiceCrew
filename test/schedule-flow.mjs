@@ -344,6 +344,19 @@ export async function scheduleFlow(
         ).status,
         "done",
       );
+      assert.equal(
+        (
+          await admin({
+            op: "reply",
+            follow_up: true,
+            id: task_id,
+            agent: "dot",
+            version: 3,
+            answer: "Do not reopen a finished schedule slot",
+          })
+        ).status,
+        400,
+      );
       await set(id, 1, false);
       const before = (await summary(id)).last_run.id;
       await tickSchedules({ DB: db }, now + 10 * 3600000);

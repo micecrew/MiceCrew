@@ -120,6 +120,7 @@ const shapes = {
   todo: "M3 13l3-9h12l3 9v7H3z M3 13h5l2 3h4l2-3h5",
   done: "M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9 M8 12l3 3 5-6",
   gear: "M3 7h3m4 0h11M3 17h10m4 0h4 M10 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
+  settings: "M9.8 2h4.4l.6 2.5 2.2 1.3 2.5-.7 2.2 3.8-1.9 1.8v2.6l1.9 1.8-2.2 3.8-2.5-.7-2.2 1.3-.6 2.5H9.8l-.6-2.5L7 18.2l-2.5.7-2.2-3.8 1.9-1.8v-2.6L2.3 8.9l2.2-3.8 2.5.7 2.2-1.3zM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0",
   demo: "M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9 M10 8v8l6-4z",
   board: "M3 4h7v16H3zM14 4h7v12h-7z",
   search: "M16 10A6.5 6.5 0 1 1 3 10a6.5 6.5 0 0 1 13 0M14.5 15l6 6",
@@ -224,13 +225,12 @@ for (const [k, n] of Object.entries({
   hideSidebar: "rail",
   showSidebar: "rail",
   demo: "demo",
-  syncSettings: "gear",
-  setup: "gear",
   refresh: "refresh",
-  foldMachines: "down",
+  foldTasks: "list",
   new: "pen",
   quickWrite: "pen",
   findTask: "search",
+  searchWorkspace: "search",
   backThread: "back",
   taskMore: "more",
   advanced: "edit",
@@ -240,11 +240,16 @@ for (const [k, n] of Object.entries({
   close: "close",
 }))
   $(k).prepend(icon(n));
-document.querySelector(".search").prepend(icon("search"));
-document.querySelector(".language-control").prepend(icon("globe"));
+$("pageFind").prepend(icon("search"));
+$("language").prepend(icon("globe"));
+for (const option of $("language").querySelectorAll("button")) {
+  option.prepend(icon("check"));
+  option.onclick = () => changeLanguage(option.lang);
+}
 
 const extras = $("extras");
-extras.querySelector("summary").append(icon("more"));
+extras.querySelector("summary").append(icon("settings"));
+$("groupChoice").prepend(icon("grid"));
 document.addEventListener("click", (e) => {
   if (!extras.contains(e.target)) extras.open = false;
 });
@@ -274,7 +279,7 @@ function setSidebar(expanded) {
     if (expanded) {
       closeRecipient();
       closeComposeTools();
-      $("sidebar").scrollTop = 0;
+      document.querySelector(".side-scroll").scrollTop = 0;
     }
     showDrawer(expanded);
   }
@@ -282,15 +287,12 @@ function setSidebar(expanded) {
   $(expanded ? "hideSidebar" : "showSidebar").focus({ preventScroll: true });
 }
 $("drawerDismiss").onclick = dismissDrawer;
-$("query").addEventListener("keydown", (e) => {
-  if (e.key === "Enter" && !e.isComposing && drawerOpen()) {
-    e.preventDefault();
-    dismissDrawer();
-  }
-});
 $("hideSidebar").onclick = () => setSidebar(false);
 $("showSidebar").onclick = () => setSidebar(true);
-$("quota").onclick = () => go("files");
+$("quota").onclick = $("lowStorage").onclick = () => {
+  extras.open = false;
+  go("files");
+};
 let model,
   homeView = "activity",
   page = "write",
@@ -369,17 +371,18 @@ function clear() {
   $("scheduleDraft").removeAttribute("title");
   $("scheduleDraft").removeAttribute("aria-label");
   extras.open = false;
-  $("syncSettings").hidden = true;
-  $("quota").hidden = true;
+  $("quota").hidden = $("lowStorage").hidden = true;
+  $("lowStorage").removeAttribute("title");
   $("quota").removeAttribute("title");
   $("quota").removeAttribute("aria-label");
   $("intro").className = "";
+  $("pageFind").hidden = true;
   $("lastCheck").removeAttribute("title");
   document.querySelector(".state").removeAttribute("title");
   model = null;
   registry.clear();
   document.querySelector(".side-machines").hidden = true;
-  $("groupComputers").hidden = true;
+  $("groupChoice").hidden = true;
   $("addMachine").hidden = true;
   resetView();
   dlg.close();
@@ -387,19 +390,21 @@ function clear() {
   for (const n of [
     "quickWrite",
     "findTask",
+    "searchWorkspace",
     "new",
     "demo",
-    "setup",
     "query",
     "refresh",
-    "quickMachine",
+    "foldTasks",
   ])
     $(n).disabled = true;
   for (const n of [
     "list",
     "lastCheck",
     "manageSlot",
-    "historySlot",
+    "settingsMachines",
+    "taskLinks",
+    "lowStorage",
     "quota",
     "fleetTools",
     "machineResults",
@@ -545,8 +550,28 @@ async function send(body, local = false, batch = null, inline = false) {
       archiveView = body.archived;
       $("query").value = "";
     }
-    // A switch saves in place so other computers and open forms stay visible.
-    if (body.op !== "track" && content.firstChild === dialogBody) dlg.close();
+    if (
+      page === "machines" &&
+      (body.op === "createMachine" || body.op === "revoke" ||
+        (body.op === "saveMachine" && !authorized(result.agent)) ||
+        (["setArchive", "archiveMachine"].includes(body.op) && !body.archived))
+    )
+      otherMachinesOpen = true;
+    // Clear only a successfully submitted routine, never drafts for other accounts.
+    if (["grok", "unhook"].includes(body.op)) {
+      for (const form of dialogBody?.querySelectorAll(".hook-form") || []) {
+        if (form.dataset.machine !== body.agent) continue;
+        form.reset();
+        const editor = form.closest(".hook-edit");
+        if (editor) editor.open = false;
+      }
+    }
+    // A pairing action advances the open settings panel in place.
+    if (
+      !["track", "arm", "closePairing", "approve", "grok", "unhook"].includes(body.op) &&
+      content.firstChild === dialogBody
+    )
+      dlg.close();
     if (!inline && ["assign", "publishDraft"].includes(body.op)) {
       if (dialogBody?.dataset.fromWriter) resetWriter();
       if (page !== "board" || query()) resetView();
@@ -558,13 +583,13 @@ async function send(body, local = false, batch = null, inline = false) {
     }
     if (["removeDraft", "publishDraft", "reply"].includes(body.op)) {
       const key = (body.op === "reply" ? "cloud:" : "local:") + body.id;
-      replyDrafts.delete(key);
+      if (!inline) replyDrafts.delete(key);
       if (body.op === "removeDraft" && page === "thread" && key === threadKey)
         leaveThread();
     }
     await refresh(true);
     if (body.op === "saveMachine" && page === "machines" && result.agent) {
-      const row = Array.from($("list").children).find(
+      const row = Array.from($("list").querySelectorAll(".machine-line")).find(
         (x) => x.dataset.machine === result.agent,
       );
       row?.scrollIntoView({ block: "nearest" });
@@ -579,7 +604,7 @@ async function send(body, local = false, batch = null, inline = false) {
       createMachine: tr("registered"),
       renameMachine: tr("renameSent"),
       archiveMachine: tr("archiveSaved"),
-      reply: tr("replySent"),
+      reply: inline ? "" : tr("replySent"),
       removeDraft: tr("removedLocal"),
       publishDraft: tr("taskSent"),
     }[body.op];
@@ -591,7 +616,8 @@ async function send(body, local = false, batch = null, inline = false) {
     if (e.code === 401) await localOnly(e.message);
     else if (batch) batch.failed(e);
     else {
-      error(e.message);
+      // The inline composer reconciles any unconfirmed replies after refresh.
+      if (!(inline && body.op === "reply")) error(e.message);
       if (body.op === "track" || e.code === 400 || e.code === 409)
         await refresh(true);
       else if (inline && body.draft && !personal && body.op === "assign") {
@@ -661,6 +687,7 @@ async function refresh(force = false, keepOnNetworkError = false) {
       const now = Date.now();
       if (
         model.requests.some((x) => x.until <= now) ||
+        model.authorizing?.some((x) => x.until <= now) ||
         model.armed.some((x) => x.armed <= now) ||
         model.hooks.some((x) => x.expires <= now)
       )
@@ -732,12 +759,13 @@ function updateTimes() {
       time: relative(Number(item.dataset.contact)),
     });
   }
-  $("lastCheck").textContent = cloud ? tr("synced", { time: checked }) : "";
+  $("lastCheck").textContent = cloud ? (language.startsWith("zh") ? tr("synced", { time: checked }) : checked) : "";
+  $("lastCheck").title = cloud ? tr("synced", { time: checked }) : "";
   connectionHint();
   document.querySelector(".state").classList.toggle("synced", cloud);
 }
 function connectionHint() {
-  const lines = [];
+  const lines = [tr("extras")];
   if (!model.local && !preview)
     lines.push([$("syncDetail").textContent, tr("cloudFoot")].join(" · "));
   if (lastInterruption && !preview) {
@@ -776,7 +804,10 @@ async function start() {
 function go(next = "home", a = "", keepGroup = false) {
   if (!model || dlg.open || quickSending || (next === "files" && !hasFiles()))
     return;
+  extras.open = false;
   dismissDrawer();
+  // Reopening the directory from either shortcut keeps its filters and scroll.
+  if (next === "machines" && page === next) return;
   if (next === "schedules") resetSchedules();
   const previous = [platformFilter, projectFilter];
   resetView();
@@ -796,6 +827,63 @@ function nav(title, glyph, selected, fn, count) {
   if (count !== undefined) b.append(el("span", String(count), "counter"));
   return b;
 }
+
+// The Mac changes loopback port on launch. Store only the three disclosure
+// preferences in the app. Demo changes stay within the demo session.
+const sideDefaults = { taskLinks: false, people: true, recentBody: true };
+const sideSections = Object.keys(sideDefaults);
+const sectionTrigger = (id) =>
+  document.querySelector('#sidebar [aria-controls="' + id + '"]');
+function setSideSection(id, expanded) {
+  $(id).hidden = !expanded;
+  sectionTrigger(id).setAttribute("aria-expanded", String(expanded));
+}
+// Keep both the trigger and the first options in view without moving the
+// open conversation. This also works when page zoom turns the rail into a drawer.
+function revealSideSection(id) {
+  const scroller = document.querySelector(".side-scroll");
+  const trigger = sectionTrigger(id).getBoundingClientRect();
+  const area = scroller.getBoundingClientRect();
+  const target = $(id).getBoundingClientRect();
+  const clipped = target.bottom - area.bottom + 10;
+  if (clipped > 0)
+    scroller.scrollTop += Math.max(0, Math.min(trigger.top - area.top, clipped));
+}
+function restoreSections() {
+  for (const id of sideSections) {
+    const local = localStorage.getItem("micecrew.side." + id);
+    const saved = window.miceCrewSidebar?.[id] ??
+      (local === null ? sideDefaults[id] : local === "true");
+    setSideSection(id, preview ? sideDefaults[id] : saved);
+  }
+}
+for (const id of sideSections) {
+  const trigger = sectionTrigger(id);
+  trigger.append(icon("down"));
+  trigger.onclick = () => {
+    const expand = $(id).hidden;
+    setSideSection(id, expand);
+    if (expand) revealSideSection(id);
+    if (preview) return;
+    const bridge = window.webkit?.messageHandlers?.sidebar;
+    if (bridge) {
+      window.miceCrewSidebar[id] = expand;
+      bridge.postMessage({ id, expanded: expand });
+    } else localStorage.setItem("micecrew.side." + id, String(expand));
+  };
+}
+restoreSections();
+
+function pageLink(key, count, label = pages[key][0]) {
+  const [name, glyph] = pages[key];
+  const chosen = page === key && !(key === "home" && person);
+  const b = nav(label, icon(glyph), chosen, () => go(key), count || undefined);
+  b.dataset.page = key;
+  const number = Object.keys(pages).indexOf(key) + 1;
+  b.title = name + " " + shortcut(number);
+  b.setAttribute("aria-keyshortcuts", (windowsUI ? "Alt+" : "Meta+") + number);
+  return b;
+}
 function renderNav() {
   const open = model.tasks.filter((t) => !closed(t));
   const waiting = open.filter(needs).length;
@@ -808,56 +896,30 @@ function renderNav() {
         (s) => s.alerts.length && (!s.active_run || !needs(s.active_run)),
       ).length,
   );
+  // Visual order is independent of the stable ⌘1–7 shortcuts.
   $("tabs").replaceChildren(
-    ...Object.entries(pages)
-      .filter(([key]) => key !== "files" || hasFiles())
-      .map(([key, [name, glyph]]) => {
-        const b = nav(
-          name,
-          icon(glyph),
-          (!query() ||
-            page === "machines" ||
-            page === "files" ||
-            page === "schedules") &&
-            page === key &&
-            !(key === "home" && person),
-          () => go(key),
-          key === "schedules" && alerts
-            ? alerts
-            : key === "inbox" && waiting
-              ? waiting
-              : key === "files" && pending
-                ? pending
-                : undefined,
-        );
-        b.dataset.page = key;
-        b.title = name + " " + shortcut(Object.keys(pages).indexOf(key) + 1);
-        return b;
-      }),
+    pageLink("inbox", waiting),
+    pageLink("schedules", alerts),
   );
+  if (hasFiles()) $("tabs").append(pageLink("files", pending, tr("sideFiles")));
+  const views = ["home", "board", "history"];
+  $("foldTasks").disabled = false;
+  $("foldTasks").title = views.map((key) => pages[key][0]).join(" · ");
+  $("taskLinks").replaceChildren(...views.map((key) => pageLink(key)));
   machinesNav();
   renderRecents();
-  // Move existing links rather than duplicating navigation and focus stops.
-  for (const [name, slot, visible] of [
-    [
-      "machines",
-      "manageSlot",
-      !document.querySelector(".side-machines").hidden,
-    ],
-    ["history", "historySlot", !$("recents").hidden],
-  ]) {
-    $(slot).replaceChildren();
-    if (!visible || !wideSidebar.matches) continue;
-    const item = $("tabs").querySelector('[data-page="' + name + '"]');
-    item.setAttribute("aria-label", pages[name][0]);
-    $(slot).append(item);
+  $("settingsMachines").replaceChildren(pageLink("machines"));
+  const empty = document.querySelector(".side-machines").hidden;
+  $("manageSlot").replaceChildren();
+  if (empty) $("tabs").append(pageLink("machines"));
+  else {
+    const item = pageLink("machines", 0, tr("sideManage"));
+    item.setAttribute("aria-label", tr("machines"));
+    $("manageSlot").append(item);
   }
 }
 wideSidebar.addEventListener("change", () => {
-  const searching = document.activeElement === $("query");
-  showDrawer(!wideSidebar.matches && searching && !dlg.open);
-  if (wideSidebar.matches && searching)
-    document.body.classList.remove("collapsed");
+  showDrawer(false);
   $("showSidebar").setAttribute(
     "aria-expanded",
     String(
@@ -868,10 +930,6 @@ wideSidebar.addEventListener("change", () => {
   );
   if (model) renderNav();
 });
-$("foldMachines").onclick = () => {
-  $("people").hidden = !$("people").hidden;
-  $("foldMachines").setAttribute("aria-expanded", String(!$("people").hidden));
-};
 function navigatePage(index) {
   const target = Object.keys(pages)[index];
   if (target && model && !dlg.open) go(target);
@@ -887,9 +945,9 @@ function render() {
   for (const n of [
     "quickWrite",
     "findTask",
+    "searchWorkspace",
     "new",
     "demo",
-    "setup",
     "query",
     "refresh",
   ])
@@ -897,8 +955,7 @@ function render() {
   $("demo").disabled = transfers.size > 0;
   document.body.classList.toggle("sample", preview);
   $("sampleBar").hidden = !preview;
-  $("new").hidden = $("refresh").hidden = $("setup").hidden = preview;
-  $("syncSettings").hidden = preview || m.local || offline;
+  $("new").hidden = $("refresh").hidden = preview;
   $("sync").textContent = preview
     ? tr("demoMode")
     : m.local
@@ -940,19 +997,7 @@ function render() {
       const row = box(
         el("b", tr("pairRequest", { name: m.agents[r.agent], code: r.label })),
         el("small", r.callback),
-        btn(tr("compareCode"), () =>
-          modal(
-            tr("approveTitle"),
-            el("p", m.agents[r.agent] + "　" + r.label, "step"),
-            el("p", tr("checkBoth")),
-            el("small", r.callback),
-            btn(
-              tr("codesMatch"),
-              () => send({ op: "approve", id: r.id }),
-              "primary",
-            ),
-          ),
-        ),
+        btn(tr("compareCode"), () => setup(r.agent)),
       );
       row.classList.add("pair");
       return row;
@@ -963,6 +1008,7 @@ function render() {
   renderPage();
   syncFileDialog(false);
   syncAuthorizationDialogs();
+  $("workspaceSearch")?.refreshResults();
   if (!preview && lastRefresh) updateTimes();
 }
 function connection(a) {
@@ -974,6 +1020,8 @@ function connection(a) {
   if (m.expired.includes(a)) return [tr("expired"), "warn"];
   if (m.requests.some((r) => r.agent === a))
     return [tr("approvalPending"), "warn"];
+  if (m.authorizing?.some((r) => r.agent === a))
+    return [tr("pairFinishing"), "warn"];
   if (m.armed.some((r) => r.agent === a)) return [tr("pairing"), "warn"];
   if (!authorized(a)) return [tr("unpaired"), ""];
   const seen = m.seen.find((x) => x.agent === a)?.seen;
@@ -1266,6 +1314,7 @@ function renderPage() {
   const m = model,
     q = query();
   const home = !q && page === "home";
+  $("pageFind").hidden = !["files", "schedules", "machines", "history"].includes(page) && !q;
   const chat = !q && (page === "write" || page === "thread");
   setChatVisibility(chat);
   const title =
@@ -1291,7 +1340,11 @@ function renderPage() {
     return;
   }
   if (page === "machines") {
-    intro.append(el("span", tr("machinesHint")));
+    if (preview) intro.append(el("span", tr("demoBoardHint")));
+    else if (m.local)
+      intro.append(
+        btn(tr(offline ? "cloudPaused" : "enableCloud"), () => setup(), "link cloud-help"),
+      );
   } else if (q && page !== "files") {
     intro.append(
       el("span", tr("searchScope")),
@@ -1323,12 +1376,16 @@ function renderPage() {
   renderMachines(home, q);
   // Keep the board filters together, without changing the keyboard order of the tabs.
   const tools = $("fleetTools");
-  if (!q && page === "board") $("controls").before(tools);
+  if (page === "machines") $("controls").after(tools);
+  else if (!q && page === "board") $("controls").before(tools);
   else if (tools.closest(".toolbar")) $("machineResults").before(tools);
   renderFileSummary();
   if (page === "files") {
     $("query").placeholder = tr("searchFiles");
     $("query").setAttribute("aria-label", tr("findFile"));
+  } else if (page === "history") {
+    $("query").placeholder = tr("searchHistory");
+    $("query").setAttribute("aria-label", tr("searchHistory"));
   }
   $("foot").textContent = preview
     ? tr("demoFoot")
@@ -1369,7 +1426,7 @@ function eventName(h) {
   if (h.personal) return eventNames[h.kind] || tr("updatedTask");
   if (h.who !== "owner")
     return h.status === "done" ? tr("completedTask") : tr("reported");
-  return h.status === "queued"
+  return h.status === "queued" && !h.queued_reply
     ? tr("dispatched")
     : h.status === "cancelled"
       ? tr("cancelEvent")
@@ -1864,6 +1921,7 @@ async function demo() {
   loading = false;
   clear();
   preview = !preview;
+  restoreSections();
   if (!preview) {
     [layoutChoice, grouping] = savedLayout;
     document.body.classList.remove("sample");
@@ -1973,19 +2031,19 @@ function loadDemo() {
 }
 
 function changeLanguage(next) {
-  const picker = $("language");
-  if (dlg.open || busy || !model || !supportedLanguages.includes(next)) {
-    picker.value = language;
-    return;
-  }
+  if (dlg.open || busy || !supportedLanguages.includes(next)) return;
   const previous = language;
-  language = next;
+  extras.open = false;
+  // Explicitly choosing the detected language also pins it for future launches.
   const bridge = window.webkit?.messageHandlers?.language;
-  if (bridge) bridge.postMessage(language);
-  else localStorage.setItem("micecrew.language", language);
+  if (bridge) bridge.postMessage(next);
+  else localStorage.setItem("micecrew.language", next);
+  if (next === language) return;
+  language = next;
   $("error").textContent = "";
   applyStaticCopy();
   loadLabels();
+  if (!model) return;
   if (preview) {
     const group = ["demoGroupOne", "demoGroupTwo", "demoGroupThree"].find(
       (key) => tr(key, undefined, previous) === projectFilter,
@@ -1995,21 +2053,7 @@ function changeLanguage(next) {
   }
   render();
 }
-$("language").onchange = (e) => {
-  changeLanguage(e.target.value);
-  if (extras.open) {
-    extras.open = false;
-    extras.querySelector("summary").focus();
-  }
-};
 
-function focusSearch() {
-  if (dlg.open || !model || quickSending) return;
-  if (!wideSidebar.matches || document.body.classList.contains("collapsed"))
-    setSidebar(true);
-  $("query").focus();
-  $("query").select();
-}
 function clearSearch() {
   $("query").value = "";
   renderNav();
@@ -2023,13 +2067,10 @@ $("query").oninput = () => {
 };
 $("new").onclick = () => {
   if (preview) return error(tr("exitFirst"));
+  const t = page === "thread" && !query() ? activeTask() : null;
+  if (t && !t.ext && eligible(t.agent, !!t.personal))
+    return openWriter(t.agent, !!t.personal);
   openWriter(query() || isArchived(person) ? "" : person);
-};
-$("setup").onclick = () => setup();
-$("syncSettings").onclick = () => {
-  extras.open = false;
-  setup();
-  content.querySelector(".sync-toggle")?.focus();
 };
 $("exit").onclick = $("demo").onclick = demo;
 $("refresh").onclick = () => refresh(true);
@@ -2081,9 +2122,10 @@ document.addEventListener("keydown", (e) => {
       );
     return;
   }
-  if (["f", "k"].includes(e.key)) {
+  if (["f", "k"].includes(e.key.toLowerCase())) {
     e.preventDefault();
-    focusSearch();
+    if (e.key.toLowerCase() === "f") focusPageSearch();
+    else focusSearch();
   }
   if (e.key === "n") {
     e.preventDefault();
@@ -2102,7 +2144,10 @@ document.addEventListener("DOMContentLoaded", () => {
   start().catch(() => ($("intro").textContent = tr("relaunch")));
   setInterval(() => refresh(), 15000);
   window.addEventListener("online", retrySnapshot);
-  setInterval(updateFileTimes, 1000);
+  setInterval(() => {
+    updateFileTimes();
+    if (dlg.open) content.querySelector(".connection-settings")?.tick();
+  }, 1000);
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) {
       if (model?.sessionUntil <= Date.now())
@@ -2204,6 +2249,7 @@ function updateFileTimes() {
     renderFileSummary();
     if (page === "files") renderList();
     if (page === "schedules") renderSchedules();
+    $("workspaceSearch")?.refreshResults();
     syncFileDialog();
   }
   for (const node of document.querySelectorAll("[data-expires]")) {
@@ -2241,6 +2287,8 @@ function renderFileSummary() {
   nextFileBoundary = Infinity;
   const now = Date.now();
   const quota = $("quota");
+  const warning = $("lowStorage");
+  warning.hidden = true;
   quota.hidden = !hasFiles() || page === "files";
   quota.replaceChildren();
   if (!quota.hidden) {
@@ -2256,6 +2304,13 @@ function renderFileSummary() {
     meter.querySelector(".row span").textContent =
       fileSize(used) + " / " + fileSize(limit);
     quota.append(meter);
+    if (meter.classList.contains("high")) {
+      warning.replaceChildren(
+        icon("cloud"), tr("spaceWarning", { n: Math.floor(used / limit * 100) }),
+      );
+      warning.title = quota.title;
+      warning.hidden = false;
+    }
   } else {
     quota.removeAttribute("title");
     quota.removeAttribute("aria-label");
@@ -2266,8 +2321,12 @@ function renderFileSummary() {
     if (f.expires - dayMs >= now)
       nextFileBoundary = Math.min(nextFileBoundary, f.expires - dayMs + 1);
   }
-  panel.hidden =
-    !hasFiles() || !["home", "inbox", "write"].includes(page) || !!query();
+  if (page === "write" && !query()) {
+    panel.classList.remove("compact-summary");
+    renderAttention(panel, now);
+    return;
+  }
+  panel.hidden = !hasFiles() || !["home", "inbox"].includes(page) || !!query();
   if (panel.hidden) return;
   const pending = pendingResults(),
     urgent = pending.filter((f) => f.expires - now < dayMs).length;
@@ -2471,19 +2530,20 @@ function syncFileDialog(includeThread = true) {
   }
   content.querySelector(".attachment-picker")?.updateAvailability();
 }
+function openFileTab(value) {
+  fileTab = value;
+  renderPage();
+  $("controls")
+    .querySelector('[aria-pressed="true"]')
+    ?.focus({ preventScroll: true });
+}
 function fileControls(sets) {
   const controls = $("controls");
   const expanded = $("fileFilters")?.hidden === false;
   const tabs = segmented(
     Object.keys(sets).map((key) => [key, tr("tab_" + key)]),
     fileTab,
-    (value) => {
-      fileTab = value;
-      renderPage();
-      $("controls")
-        .querySelector('[aria-pressed="true"]')
-        .focus({ preventScroll: true });
-    },
+    openFileTab,
   );
   tabs.setAttribute("role", "group");
   tabs.setAttribute("aria-label", tr("files"));
@@ -2612,19 +2672,35 @@ function renderFileCenter(q) {
   }
   if (!rows.length) {
     const empty = el("div", "", "empty");
+    const matchesElsewhere = q
+      ? Object.entries(sets).filter(
+          ([key, files]) => key !== fileTab && files.length,
+        )
+      : [];
     empty.append(
-      icon(fileTab === "output" ? "done" : "folder"),
+      icon(filtered ? "search" : fileTab === "output" ? "done" : "folder"),
       el(
         "h3",
         tr(
-          filtered
-            ? "noMatchingFiles"
-            : { output: "noResults", input: "noInputs", saved: "noSaved" }[
-                fileTab
-              ],
+          matchesElsewhere.length
+            ? "matchesOtherTab"
+            : filtered
+              ? "noMatchingFiles"
+              : { output: "noResults", input: "noInputs", saved: "noSaved" }[
+                  fileTab
+                ],
         ),
       ),
     );
+    for (const [key, files] of matchesElsewhere) {
+      const action = btn(
+        tr("showFileTab", { tab: tr("tab_" + key), n: files.length }),
+        () => openFileTab(key),
+        "file-other-tab",
+      );
+      action.append(icon("arrow"));
+      empty.append(action);
+    }
     if (!filtered)
       empty.append(el("p", fileTab === "output" ? tr("emptyDownloads") : hint));
     if (filtered)
@@ -2650,6 +2726,7 @@ function redrawDownloads() {
   renderNav();
   renderFileSummary();
   if (page === "files") renderList();
+  $("workspaceSearch")?.refreshResults();
   if (page === "schedules") renderSchedules();
   syncFileDialog();
 }
@@ -2696,14 +2773,18 @@ async function downloadResult(file) {
 let threadKey = "",
   previousView = null;
 const replyDrafts = new Map();
+let outgoingReplies = null;
 const taskKey = (t) => (t.personal ? "local:" : "cloud:") + t.id;
 const activeTask = () => model?.tasks.find((t) => taskKey(t) === threadKey);
 function clearChat() {
+  showMoreRecent = false;
   resetWriter();
   closeRecipient();
   threadKey = "";
   previousView = null;
   replyDrafts.clear();
+  if (outgoingReplies) lockChat(false);
+  outgoingReplies = null;
   for (const id of [
     "recentList",
     "highlights",
@@ -2722,27 +2803,88 @@ function clearChat() {
     $(id).removeAttribute("title");
     $(id).removeAttribute("aria-label");
   }
-  for (const id of ["recents", "thread", "writer", "backThread", "taskMore"])
+  for (const id of [
+    "recents",
+    "thread",
+    "writer",
+    "backThread",
+    "taskMore",
+    "memoryHint",
+  ])
     $(id).hidden = true;
   document.querySelector("main").classList.remove("writing", "reading");
 }
+// Only group completed results when their full run history is available.
+// Unresolved tasks, different machines and equal titles stay independent.
+function recentThreads() {
+  const cycles = new Map(plans().map((plan) => [plan.id, plan]));
+  const groups = new Map(),
+    rows = [];
+  const eligible = model.tasks
+    .filter(
+      (t) =>
+        !isArchived(t.agent) && (preview || model.local || authorized(t.agent)),
+    )
+    .sort(recent);
+  for (const t of eligible) {
+    const plan =
+      !t.personal && t.status === "done" && t.schedule_id
+        ? cycles.get(t.schedule_id)
+        : null;
+    if (!plan || plan.agent !== t.agent) {
+      rows.push({ t });
+      continue;
+    }
+    const current = groups.get(plan.id);
+    if (current) {
+      current.count++;
+      if (page === "thread" && taskKey(t) === threadKey) current.t = t;
+    } else {
+      const row = { t, plan, count: 1 };
+      groups.set(plan.id, row);
+      rows.push(row);
+    }
+  }
+  return rows;
+}
+function viewRuns(id) {
+  go("schedules");
+  if (page === "schedules") selectPlan(id);
+}
+let showMoreRecent = false;
+const recentLimit = 5;
+$("moreRecents").onclick = () => {
+  showMoreRecent = !showMoreRecent;
+  renderRecents();
+  // Leave the viewport at the first newly available conversation.
+  if (showMoreRecent) {
+    const next = $("recentList").children[recentLimit];
+    const link = next?.matches("button") ? next : next?.querySelector("button");
+    link?.focus({ preventScroll: true });
+    link?.scrollIntoView({ block: "nearest" });
+  } else $("foldRecents").scrollIntoView({ block: "nearest" });
+};
 function renderRecents() {
   const writing = !query() && page === "write";
   if (writing) $("new").setAttribute("aria-current", "page");
   else $("new").removeAttribute("aria-current");
   $("quickWrite").hidden = preview || writing;
   $("quickWrite").title = $("new").title;
-  $("findTask").title = tr("searchLabel") + " " + shortcut("K");
-  const tasks = model.tasks
-    .filter(
-      (t) =>
-        !isArchived(t.agent) && (preview || model.local || authorized(t.agent)),
-    )
-    .sort(recent)
-    .slice(0, 16);
+  $("findTask").title = $("searchWorkspace").title = tr("workspaceFind") + " " + shortcut("K");
+  const rows = recentThreads();
+  if (rows.length <= recentLimit) showMoreRecent = false;
+  const tasks = showMoreRecent ? rows : rows.slice(0, recentLimit);
+  if (!showMoreRecent && page === "thread") {
+    const active = rows.find((row) => taskKey(row.t) === threadKey);
+    if (active && !tasks.includes(active)) tasks[tasks.length - 1] = active;
+  }
+  const more = $("moreRecents");
+  more.hidden = rows.length <= recentLimit;
+  more.setAttribute("aria-expanded", String(showMoreRecent));
+  more.replaceChildren(tr(showMoreRecent ? "fewerRecents" : "moreRecents"), icon("down"));
   $("recents").hidden = !tasks.length;
   $("recentList").replaceChildren(
-    ...tasks.map((t) => {
+    ...tasks.map(({ t, plan, count }) => {
       const item = btn("", () => openThread(t), "nav recent");
       item.dataset.task = t.id;
       item.title = [
@@ -2752,11 +2894,24 @@ function renderRecents() {
         source(t),
       ].join(" · ");
       item.append(el("span", t.title, "cut"));
-      if (scheduleOf(t)) item.append(scheduleIcon(t));
+      if (plan) item.prepend(icon("calendar"));
+      else if (scheduleOf(t)) item.append(scheduleIcon(t));
       if (t.personal && !model.local) item.append(icon("local"));
       if (needs(t)) item.append(el("small", status[t.status], "needs-reply"));
       if (page === "thread" && !query() && taskKey(t) === threadKey)
         item.setAttribute("aria-current", "page");
+      if (count > 1) {
+        const group = el("div", "", "recent-runs");
+        const runs = btn(
+          tr("recentRuns", { n: count }),
+          () => viewRuns(plan.id),
+          "run-group-open",
+        );
+        runs.title = tr("recentRunLabel", { title: plan.title, n: count });
+        runs.setAttribute("aria-label", runs.title);
+        group.append(item, runs);
+        return group;
+      }
       return item;
     }),
   );
@@ -2783,6 +2938,8 @@ function setChatVisibility(chat) {
     draftBatch?.root.remove();
   }
   if (!reading) {
+    $("memoryHint").hidden = true;
+    $("quickReply").removeAttribute("aria-describedby");
     $("transcript").replaceChildren();
     $("threadFiles").replaceChildren();
     $("turnActions").replaceChildren();
@@ -2881,7 +3038,7 @@ $("taskMore").onclick = () => {
   if (t && !busy) detail(t);
 };
 $("quickWrite").onclick = () => $("new").click();
-$("findTask").onclick = () => focusSearch();
+$("findTask").onclick = $("searchWorkspace").onclick = () => focusSearch();
 
 function renderThreadFiles() {
   const t = activeTask(),
@@ -3095,7 +3252,7 @@ function buildTranscript(t) {
   const start = events.find((h) =>
     t.personal
       ? h.kind === "create"
-      : h.who === "owner" && h.status === "queued",
+      : h.who === "owner" && h.status === "queued" && !h.queued_reply,
   );
   const expanded = new Set();
   if (feed.dataset.task === taskKey(t)) {
@@ -3114,7 +3271,9 @@ function buildTranscript(t) {
     { expanded, scheduled },
   );
   if (scheduled) {
-    first.querySelector("p").textContent = messageBody(t.title, scheduled.body);
+    first.querySelector("p").textContent = scheduled.includesTitle
+      ? scheduled.body
+      : messageBody(t.title, scheduled.body);
     const details = el("details", "", "request-details");
     details.open =
       !!feed.querySelector(".mine .request-details[open]") &&
@@ -3129,7 +3288,7 @@ function buildTranscript(t) {
   const parts = [first];
   let lastNote = "";
   for (const h of events) {
-    if (!t.personal && h.who === "owner" && h.status === "queued") continue;
+    if (!t.personal && h === start) continue;
     if (t.personal) {
       const label = [tr("localEntry"), eventName(h), status[h.status]].join(
         " · ",
@@ -3191,21 +3350,32 @@ function buildTranscript(t) {
       ),
     );
   }
-  if (
+  const sending = sendingTo(t);
+  if (sending) {
+    // A refresh may already include the first queued line while its POST is
+    // completing. It must never appear twice.
+    const seen = includesFirstReply(t, sending);
+    for (const message of sending.messages.slice(seen ? 1 : 0)) {
+      const row = conversationLine(message, tr("owner"), 0, true, null, {
+        expanded,
+      });
+      row.querySelector(".turn-meta").append(el("time", tr("sendingReply")));
+      parts.push(row);
+    }
+  } else if (
     !t.personal &&
     !closed(t) &&
     !t.ext &&
     (t.status === "queued" ||
       t.delivery === "failed" ||
-      ownerReply ||
-      (!t.note && !events.some((h) => h.who !== "owner")))
+      (!ownerReply && !t.note && !events.some((h) => h.who !== "owner")))
   )
     parts.push(
       el(
         "div",
         t.delivery === "failed"
           ? tr("notificationFailed")
-          : ownerReply || t.status === "working"
+          : t.status === "working"
             ? tr("pendingReport")
             : delivery(t),
         "turn-event",
@@ -3213,11 +3383,43 @@ function buildTranscript(t) {
     );
   feed.replaceChildren(...parts);
 }
+// Keep replies on the same task. A follow-up is a deliberate transition only
+// for a paired, direct assignment, never a tracked task or scheduled run.
+const directConversation = (t) =>
+  !!t &&
+  !t.personal &&
+  !t.ext &&
+  !t.schedule_id &&
+  t.status !== "cancelled" &&
+  !!model?.supportsFollowUp &&
+  authorized(t.agent);
+const sendingTo = (t) =>
+  t && outgoingReplies?.key === taskKey(t) && outgoingReplies.agent === t.agent
+    ? outgoingReplies
+    : null;
+// A claim is the only agent transition with an empty note. It adds one
+// version without changing the owner's instructions or introducing a report.
+const justClaimed = (t) =>
+  directConversation(t) &&
+  t.status === "working" &&
+  t.who === t.agent &&
+  !t.note;
+const includesFirstReply = (t, queue) =>
+  sendingTo(t) === queue &&
+  t.answer === queue.messages[0] &&
+  ((t.version === queue.version + 1 && t.who === "owner") ||
+    (t.version === queue.version + 2 && justClaimed(t)));
+const followUp = (t) =>
+  directConversation(t) &&
+  ((["working", "done"].includes(t.status) && t.who === t.agent) ||
+    (model.supportsConsecutiveReplies &&
+      ["queued", "working"].includes(t.status) &&
+      t.who === "owner"));
 const canReplyTo = (t) =>
   !!t &&
   !preview &&
   !isArchived(t.agent) &&
-  (t.personal ? !closed(t) : !t.ext && needs(t));
+  (t.personal ? !closed(t) : (!t.ext && needs(t)) || followUp(t));
 function renderThread() {
   const t = activeTask();
   const actions = $("turnActions"),
@@ -3227,6 +3429,11 @@ function renderThread() {
   $("backThread").title = tr("back");
   $("taskMore").title = tr("taskInfo");
   $("taskMore").hidden = !t;
+  const memory = $("memoryHint");
+  memory.hidden = !directConversation(t);
+  memory.title = tr("memoryHelp");
+  if (memory.hidden) reply.removeAttribute("aria-describedby");
+  else reply.setAttribute("aria-describedby", "memoryHint");
   renderScheduleThread(t);
   $("replyBox").hidden = !canReplyTo(t);
   if ($("replyBox").hidden) {
@@ -3256,9 +3463,12 @@ function renderThread() {
   renderThreadFiles();
   const draft = replyDrafts.get(threadKey);
   if (canReplyTo(t)) {
+    const continuing = followUp(t);
     const placeholder = t.personal
       ? tr(needs(t) ? "decisionHint" : "newNoteHint")
-      : tr("quickReply", { name: model.agents[t.agent] });
+      : tr(continuing ? "followUp" : "quickReply", {
+          name: model.agents[t.agent],
+        });
     reply.placeholder = placeholder;
     reply.setAttribute("aria-label", placeholder);
     if (reply.value !== (draft?.value || "")) reply.value = draft?.value || "";
@@ -3273,9 +3483,18 @@ function renderThread() {
         : "sendReply",
     );
     sendButton.setAttribute("aria-label", sendButton.title);
+    const sending = sendingTo(t);
+    if (
+      draft &&
+      ((draft.version + 1 === t.version && justClaimed(t)) ||
+        (sending &&
+          draft.version === sending.version &&
+          includesFirstReply(t, sending)))
+    )
+      draft.version = t.version;
     const changed = draft && draft.version !== t.version;
     sendButton.disabled =
-      quickSending ||
+      (quickSending && !sending) ||
       !!changed ||
       !reply.value.trim() ||
       reply.value.length > 2000;
@@ -3300,11 +3519,28 @@ function renderThread() {
             ? tr("limitText", { n: 2000 })
             : t.personal
               ? tr("notAssigned")
-              : tr("replyKey"),
+              : tr(
+                  continuing && t.status === "done"
+                    ? "followUpKey"
+                    : "replyKey",
+                ),
         ),
       );
   } else if (preview) actions.append(el("span", tr("demoHint")));
-  else if (t.ext) actions.append(el("span", tr("trackedHint")));
+  else if (
+    t.schedule_id &&
+    closed(t) &&
+    plans().some((p) => p.id === t.schedule_id && p.agent === t.agent) &&
+    !draft?.value
+  ) {
+    const runs = btn(
+      tr("runHistoryLink"),
+      () => viewRuns(t.schedule_id),
+      "link run-history-link",
+    );
+    runs.append(icon("arrow"));
+    actions.append(el("span", tr("runContext")), runs);
+  } else if (t.ext) actions.append(el("span", tr("trackedHint")));
   else if (draft?.value) {
     const copy = el("textarea");
     copy.readOnly = true;
@@ -3318,16 +3554,6 @@ function renderThread() {
         renderThread();
       }),
     );
-  } else if (!isArchived(t.agent) && (authorized(t.agent) || t.personal)) {
-    const next = btn(
-      hasDraft()
-        ? tr("schedKeep")
-        : tr("nextTask", { name: model.agents[t.agent] }),
-      () => openWriter(t.agent, !!t.personal),
-    );
-    next.title = tr(hasDraft() ? "schedKeep" : "separateTask");
-    next.prepend(icon("pen"));
-    actions.append(next);
   }
   if (!preview && t.personal && !isArchived(t.agent)) {
     actions.append(
@@ -3369,8 +3595,101 @@ $("quickReply").oninput = () => {
     reply.value.length > 2000 !== prior?.value.length > 2000
   )
     renderThread();
-  else $("sendReply").disabled = !reply.value.trim();
+  else
+    $("sendReply").disabled = reply.value.length > 2000 || !reply.value.trim();
 };
+
+// Only one versioned POST runs at a time. Accept more turns during that POST
+// and its refresh without letting them spill into a different task/session.
+async function queueReply(t, value) {
+  const field = $("quickReply");
+  const existing = sendingTo(t);
+  const queue = existing || {
+    key: taskKey(t),
+    agent: t.agent,
+    version: t.version,
+    messages: [],
+    session: fileSession,
+  };
+  outgoingReplies = queue;
+  queue.messages.push(value);
+  replyDrafts.delete(queue.key);
+  if (!existing) lockChat(true);
+  field.readOnly = false;
+  field.value = "";
+  renderThread();
+  field.focus({ preventScroll: true });
+  window.scrollTo(0, document.documentElement.scrollHeight);
+  if (existing) return;
+  const sameSession = () =>
+    outgoingReplies === queue && queue.session === fileSession;
+  try {
+    while (sameSession() && queue.messages.length) {
+      const current = activeTask();
+      if (
+        sendingTo(current) !== queue ||
+        !directConversation(current) ||
+        !canReplyTo(current) ||
+        current.version !== queue.version
+      )
+        break;
+      const answer = queue.messages[0];
+      const result = await send(
+        {
+          op: "reply",
+          id: current.id,
+          version: queue.version,
+          answer,
+          ...(followUp(current)
+            ? { follow_up: true, agent: current.agent }
+            : {}),
+        },
+        false,
+        null,
+        true,
+      );
+      if (!sameSession()) return;
+      if (!result?.ok) await refresh(true, true);
+      if (!sameSession()) return;
+      const remote = activeTask();
+      const recorded = includesFirstReply(remote, queue);
+      if (!result?.ok && !recorded) {
+        // Retry only if the claim won the version race. The old request
+        // cannot have committed in this case, even if its response was lost.
+        if (
+          current.status === "queued" &&
+          sendingTo(remote) === queue &&
+          justClaimed(remote) &&
+          remote.version === queue.version + 1 &&
+          remote.answer === current.answer
+        ) {
+          queue.version = remote.version;
+          continue;
+        }
+        break;
+      }
+      queue.messages.shift();
+      const draft = replyDrafts.get(queue.key);
+      const next = recorded ? remote.version : queue.version + 1;
+      if (draft?.version === queue.version) draft.version = next;
+      queue.version = next;
+    }
+  } finally {
+    if (sameSession()) {
+      if (queue.messages.length) {
+        const draft = replyDrafts.get(queue.key);
+        replyDrafts.set(queue.key, {
+          value: [...queue.messages, draft?.value].filter(Boolean).join("\n"),
+          version: queue.version,
+        });
+        error(tr("checkUnsent"));
+      }
+      outgoingReplies = null;
+      lockChat(false);
+      if (page === "thread" && !query()) renderThread();
+    }
+  }
+}
 $("sendReply").onclick = async () => {
   const t = activeTask(),
     key = threadKey,
@@ -3378,7 +3697,7 @@ $("sendReply").onclick = async () => {
   const value = reply.value.trim(),
     draft = replyDrafts.get(key);
   if (
-    busy ||
+    (busy && !sendingTo(t)) ||
     dlg.open ||
     !canReplyTo(t) ||
     page !== "thread" ||
@@ -3388,6 +3707,8 @@ $("sendReply").onclick = async () => {
   )
     return;
   if (!draft || draft.version !== t.version) return error(tr("unsentVersion"));
+  if (directConversation(t) && model.supportsConsecutiveReplies)
+    return queueReply(t, value);
   if (t.personal && t.status === "working" && t.note === value)
     return error(tr("noChange"));
   const generation = fileSession;
@@ -3395,7 +3716,13 @@ $("sendReply").onclick = async () => {
   try {
     const result = await (t.personal
       ? changeStage(t, "working", value)
-      : send({ op: "reply", id: t.id, version: t.version, answer: value }));
+      : send({
+          op: "reply",
+          id: t.id,
+          version: t.version,
+          answer: value,
+          ...(followUp(t) ? { follow_up: true, agent: t.agent } : {}),
+        }));
     if (result?.ok && generation === fileSession) {
       replyDrafts.delete(key);
       if (page === "thread" && key === threadKey) {
@@ -3542,10 +3869,34 @@ async function writeMark(t, plan) {
 }
 // Keep the title independent from the schedule. The composer preview, full
 // editor, local save and cloud send all use the same plain-text payload.
-function scheduleTemplate(summary, zone, i) {
+// This is sent once to the paired assistant. Only the per-run section belongs
+// in its recurring instructions. Keep the MCP tool names independent of locale.
+const nativeSetup = [
+  "Schedule this task in the original app and sync via MiceCrew MCP. Setup only. Check native schedules and my_schedules. Reuse an exact match or create one schedule. If ambiguous, stop and ask.",
+  "Verify it is active. For a new link call register_schedule with its stable native ID as external_id, title, task summary as instruction, next run as anchor (ISO 8601 with offset, whole minute) and interval_minutes. Verify schedule_id and timing.",
+  "Save only the task and per-run rule with that schedule_id in the native schedule. Preserve timing and notifications.",
+].join("\n");
+const nativeRun = (files) => [
+  "On each real run, call my_schedules. For this schedule_id, use its matching current_slot unchanged as scheduled_for in begin_schedule_run. Never invent a slot or repeat finished or cancelled work.",
+  "Use this run's task_id and latest version with report for progress, blockers or done. Summarize even empty results. " +
+    (files ? "For requested files, use request_upload and verify with list_files before done."
+      : "This workspace is text-only. Report results as text."),
+].join("\n");
+function scheduleTemplate(summary, zone, i, sync = false, files = false) {
   const rule = summary + " | " + zone;
   const marker = messages.schedReqLine[i] + " | " + rule;
   const report = "Schedule report | active | " + rule;
+  if (sync)
+    return {
+      head: nativeSetup + "\n" + marker + "\nTask",
+      tail: [
+        "Per-run rule",
+        nativeRun(files),
+        "",
+        "Setup only. Report any limitations. Only after verifying activation, registration and the saved rule, end the setup report with",
+        report,
+      ].join("\n"),
+    };
   return {
     head: messages.schedPrompt[i] + "\n" + marker,
     tail: messages.schedConfirm[i] + "\n" + report,
@@ -3572,19 +3923,29 @@ function splitScheduledText(t) {
   const requested = scheduleOf(t)?.request;
   if (!requested || t.ext) return null;
   const detail = t.detail;
-  for (const i of [0, 1]) {
+  // Recognize the original template even after optional storage changes.
+  for (const [i, sync, files] of [
+    [1, true, true],
+    [1, true, false],
+    [0, false],
+    [1, false],
+  ]) {
     const { head, tail, legacy } = scheduleTemplate(
       requested.summary,
       requested.zone,
       i,
+      sync,
+      files,
     );
     if (detail.startsWith(head + "\n\n") && detail.endsWith("\n\n" + tail)) {
+      const body = detail.slice(head.length, -tail.length).trim();
       return {
-        body: detail.slice(head.length, -tail.length).trim(),
+        body,
+        includesTitle: sync && body.startsWith(t.title + "\n"),
         template: [head, tail].join("\n\n"),
       };
     }
-    if (detail === legacy || detail.endsWith("\n\n" + legacy)) {
+    if (legacy && (detail === legacy || detail.endsWith("\n\n" + legacy))) {
       return {
         body: detail.slice(0, -legacy.length).trimEnd(),
         template: legacy,
@@ -3806,6 +4167,14 @@ function renderScheduleThread(t) {
       icon("calendar"),
       el("span", tr("planRunAt", { time: planTime(t.scheduled_for) }), "cut"),
       planState(cycle),
+    );
+    setLabel(
+      open,
+      [
+        cycle.title,
+        open.children[1].textContent,
+        open.lastChild.textContent,
+      ].join(" · "),
     );
     group.append(open);
     return;

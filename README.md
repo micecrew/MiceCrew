@@ -20,7 +20,7 @@
   <strong>English</strong> · <a href="README.zh-Hant.md">繁體中文</a> · <a href="README.zh-Hans.md">简体中文</a> · <a href="README.es.md">Español</a>
 </p>
 
-![MiceCrew demo on macOS showing tasks grouped by status across multiple assistant accounts](docs/board-en.png)
+![MiceCrew demo showing tasks grouped by status across multiple assistant accounts](docs/board-en.png)
 
 MiceCrew is for people who work with several AI accounts. Give each account a name and a role, even when two accounts use the same provider. Open **Needs attention** to answer questions across projects, then follow each task from the original request to the final file.
 
@@ -34,14 +34,16 @@ node local.mjs
 
 The board opens in your default browser. A fresh workspace needs no npm install, account or API key. You can also use a launcher.
 
-| Platform | Double-click | New task / Search | Desktop options |
+| Platform | Double-click | New chat / Search | Desktop options |
 | --- | --- | --- | --- |
 | [Windows 11](docs/WINDOWS.md) | `start.cmd` | `Alt+N` / `Alt+K` | Browser preview |
 | [macOS 14+](desktop/README.md) | `start.command` | `⌘N` / `⌘K` | Browser or optional native app |
 
-1. Open **⋯** beside **Connections** to switch languages or choose **View demo**. Explore the sample tasks and schedules without sending anything.
-2. Exit the demo. Select **New task**, choose a computer, type a task and press **Enter**. In local mode, you track progress yourself.
+1. Choose a language at the bottom of the sidebar. Click the gear and select **View demo** to explore sample tasks and schedules. The demo never sends work.
+2. Exit the demo. Select **New chat**, choose a computer, type a task and press **Enter**. In local mode, you track progress yourself.
 3. Press **Ctrl+C** in the terminal to stop. Start again from the same folder to see your saved tasks.
+
+Click the opening animation or press **Esc** to skip it. Enabling reduced motion skips it automatically. Search covers loaded tasks, file names, schedules, computers and history. It leaves file contents untouched.
 
 Saved tasks live in `local-data/drafts.sqlite`. Unsent text only lives in the open session. Keep the launch link private. For a native Mac window, install Xcode Command Line Tools, run `./desktop/build.sh` and open `MiceCrew.app` in the project folder.
 
@@ -54,6 +56,8 @@ Saved tasks live in `local-data/drafts.sqlite`. Unsent text only lives in the op
 | Schedule new work or monitor an existing routine | — | Worker + D1 |
 | Send attachments and download results | — | Optional private R2 bucket |
 
+On a direct assignment you can send updates before pickup, continue while the assistant works, or ask a follow-up after completion. A follow-up reopens the same task with its previous reports and file history. A new chat starts a separate task.
+
 Each workspace has **one owner** and can pair multiple assistant accounts. The local board, owner MCP server, Cloudflare Worker, database migrations and deployment tools are all included. Cloudflare and your assistant providers may charge for their services.
 
 ## Connect an assistant
@@ -63,7 +67,7 @@ Open the project folder in Codex and describe your goal in your own words, or fo
 > Help me deploy MiceCrew to my Cloudflare account. Start with a local check and show me the plan before making any cloud changes.
 
 1. Start with [text-only deployment](docs/CODEX.md). Protect `/admin` with Cloudflare Access for your exact email. Add R2 later if you need files.
-2. Sign in to the board. In **Connections**, [pair one account](docs/PAIRING.md) and compare the codes on both sides.
+2. Sign in, open **Computers** and choose **Pair** next to the [first account](docs/PAIRING.md). Compare the codes on both screens before approving.
 3. Send a task asking for `MICE-OK`. Ask the assistant to check its inbox and verify the reply on the board before enabling notifications or schedules.
 
 MiceCrew routes tasks to existing assistants. Each assistant runs in its own app and has to pick up queued work. The included profiles target ChatGPT Dot, Claude Duet, Grok Bot and Meta Muse. Compatibility depends on the account, remote MCP support and OAuth callbacks.

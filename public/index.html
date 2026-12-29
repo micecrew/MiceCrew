@@ -5,22 +5,33 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
     <title>MiceCrew</title>
-    <link rel="icon" type="image/png" href="/icon.png" />
+    <link rel="icon" type="image/svg+xml" href="/micecrew.svg" />
     <link rel="stylesheet" href="/board.css" />
     <script defer src="/zh-Hans.js"></script>
     <script defer src="/es.js"></script>
     <script defer src="/locale.js"></script>
     <link rel="stylesheet" href="/schedules.css" />
+    <link rel="stylesheet" href="/search.css" />
     <script defer src="/schedules.js"></script>
+    <script defer src="/opening.js"></script>
     <script defer src="/board.js"></script>
     <script defer src="/dialogs.js"></script>
     <script defer src="/machines.js"></script>
+    <script defer src="/search.js"></script>
   </head>
   <body>
     <aside id="sidebar">
       <div class="brand">
-        <span id="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span
-        ><span data-text="appName">MiceCrew</span>
+        <img
+          id="logo"
+          src="/micecrew.svg"
+          alt=""
+          aria-hidden="true"
+          width="28"
+          height="28"
+          draggable="false"
+        />
+        <span data-text="appName">MiceCrew</span>
         <button
           id="hideSidebar"
           class="rail-switch"
@@ -30,90 +41,73 @@
       </div>
       <nav class="shortcuts" data-label="quickActions">
         <button id="new" class="nav" disabled>
-          <span data-text="newTask">新增任務</span><kbd data-shortcut="N"></kbd>
+          <span data-text="newChat">新對話</span><kbd aria-hidden="true" data-shortcut="N"></kbd>
         </button>
-        <div class="search" role="search">
-          <input
-            id="query"
-            type="search"
-            placeholder="搜尋任務與紀錄"
-            data-label="searchLabel"
-            aria-label="搜尋所有任務與歷史紀錄"
-            disabled
-          />
-          <kbd data-shortcut="K"></kbd>
-        </div>
+        <button id="searchWorkspace" class="nav" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K Alt+K" disabled>
+          <span data-text="sideSearch">搜尋</span><kbd aria-hidden="true" data-shortcut="K"></kbd>
+        </button>
       </nav>
       <div class="side-scroll">
         <nav id="tabs" data-label="workspace" aria-label="工作區"></nav>
-        <h4 class="side-machines">
+        <nav class="task-views" data-label="sideTasks">
+          <button type="button" id="foldTasks" class="nav" aria-expanded="false" aria-controls="taskLinks" disabled>
+            <span data-text="sideTasks">任務</span>
+          </button>
+          <div id="taskLinks" hidden></div>
+        </nav>
+        <h4 class="side-machines" hidden>
           <button
             type="button"
             id="foldMachines"
             aria-expanded="true"
             aria-controls="people"
           >
-            <span data-text="myAgents">我的電腦</span>
+            <span data-text="pairedComputers">已授權電腦</span>
           </button>
-          <select
-            id="groupComputers"
-            disabled
-            hidden
-            data-label="groupBy"
-          ></select
-          ><button
-            type="button"
-            id="quickMachine"
-            disabled
-            data-label="newMachine"
-          ></button>
-          <span id="manageSlot" class="nav-slot"></span>
+          <span id="manageSlot"></span>
         </h4>
         <nav id="people" data-label="byAgent" aria-label="依助理篩選"></nav>
         <section id="recents" hidden>
           <h4>
-            <span data-text="recents">最近任務</span
-            ><span id="historySlot" class="nav-slot"></span>
+            <button type="button" id="foldRecents" aria-expanded="true" aria-controls="recentBody">
+              <span data-text="recents">最近任務</span>
+            </button>
           </h4>
-          <nav id="recentList" data-label="recents"></nav>
+          <div id="recentBody">
+            <nav id="recentList" data-label="recents"></nav>
+            <button id="moreRecents" type="button" aria-controls="recentList" aria-expanded="false" hidden></button>
+          </div>
         </section>
       </div>
       <div class="bottom">
-        <button id="quota" hidden></button>
-        <div class="options">
-          <button id="setup" disabled>
-            <span data-text="connections">連線與權限</span>
-          </button>
-          <details id="extras">
-            <summary data-label="extras"></summary>
-            <div class="preferences">
-              <div class="language-control">
-                <select
-                  id="language"
-                  data-label="language"
-                  aria-label="顯示語言"
-                >
-                  <option lang="zh-Hant" value="zh-Hant">繁體中文</option>
-                  <option lang="zh-Hans" value="zh-Hans">简体中文</option>
-                  <option lang="en" value="en">English</option>
-                  <option lang="es" value="es">Español</option>
-                </select>
-              </div>
-              <button id="syncSettings" type="button" hidden>
-                <span data-text="syncSettings">同步設定</span>
-              </button>
-              <button id="demo" disabled>
-                <span data-text="demoBoard">示範看板</span>
-              </button>
-            </div>
-          </details>
-        </div>
-        <div class="state">
-          <span id="device"></span>
-          <div>
-            <b id="sync" role="status" data-text="loading">正在讀取</b
-            ><small id="syncDetail"></small><small id="lastCheck"></small>
+        <button id="lowStorage" type="button" hidden></button>
+        <details id="extras">
+          <summary class="state" aria-labelledby="sync lastCheck settingsLabel">
+            <span id="device"></span>
+            <span class="sync-copy">
+              <b id="sync" role="status" data-text="loading">正在讀取</b>
+              <small id="syncDetail"></small>
+            </span>
+            <small id="lastCheck"></small>
+            <span id="settingsLabel" data-text="extras" hidden></span>
+          </summary>
+          <div class="preferences">
+            <div id="settingsMachines"></div>
+            <label id="groupChoice" hidden>
+              <span data-text="sideGroup">電腦分組</span>
+              <select id="groupComputers" disabled data-label="groupBy"></select>
+            </label>
+            <button id="demo" disabled>
+              <span data-text="demoBoard">示範看板</span>
+            </button>
+            <button id="quota" type="button" hidden></button>
           </div>
+        </details>
+        <div id="language" role="group" aria-label="語言 / Language">
+          <button type="button" lang="zh-Hant" value="zh-Hant">繁體中文</button>
+          <button type="button" lang="zh-Hans" value="zh-Hans">简体中文</button>
+          <button type="button" lang="en" value="en">English</button>
+          <button type="button" lang="es" value="es">Español</button>
         </div>
       </div>
     </aside>
@@ -145,17 +139,28 @@
           ></button>
           <h1 id="headline" data-text="home">工作總覽</h1>
         </div>
+        <div id="pageFind" role="search" hidden>
+          <input id="query" type="search" placeholder="搜尋任務與紀錄"
+            data-label="searchLabel" autocomplete="off" spellcheck="false" disabled />
+        </div>
+        <small id="memoryHint" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="M12 11v5M12 7.7v.3"></path>
+          </svg>
+          <span data-text="memoryHint">AI 可能忘記先前對話</span>
+        </small>
         <div class="buttons">
           <button
             id="quickWrite"
             class="square"
-            data-label="newTask"
+            data-label="newChat"
             disabled
           ></button>
           <button
             id="findTask"
             class="square"
-            data-label="searchLabel"
+            data-label="workspaceFind"
             disabled
           ></button>
           <button

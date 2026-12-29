@@ -34,14 +34,16 @@ node local.mjs
 
 El tablero se abrirá en el navegador predeterminado. Para probarlo en una carpeta nueva no necesitas instalar dependencias de npm, crear una cuenta ni proporcionar una clave de API. También puedes usar uno de los lanzadores.
 
-| Plataforma | Doble clic | Nueva tarea / Buscar | Interfaz |
+| Plataforma | Doble clic | Nuevo chat / Buscar | Interfaz |
 | --- | --- | --- | --- |
 | [Windows 11](docs/WINDOWS.md) | `start.cmd` | `Alt+N` / `Alt+K` | Navegador, versión preliminar |
 | [macOS 14 o posterior](desktop/README.md#english-quick-start) | `start.command` | `⌘N` / `⌘K` | Navegador o aplicación nativa opcional |
 
-1. Abre **⋯** junto a **Conexiones**. Elige **Español** para cambiar de idioma o **Ver demo** para explorar tareas y rutinas de ejemplo.
-2. Sal de la demo. Pulsa **Nueva tarea**, elige un equipo, escribe una tarea y pulsa **Intro**. En modo local, tú registras el progreso.
+1. Elige el idioma al pie de la barra lateral. Pulsa el engranaje y selecciona **Ver demo** para explorar tareas y rutinas de ejemplo sin enviar nada.
+2. Sal de la demo. Pulsa **Nuevo chat**, elige un equipo, escribe una tarea y pulsa **Intro**. En modo local, tú registras el progreso.
 3. Pulsa **Ctrl+C** en la terminal para detener el servicio. Al iniciarlo otra vez desde la misma carpeta, verás las tareas guardadas.
+
+Haz clic en la animación de inicio o pulsa **Esc** para omitirla. Si activas la reducción de movimiento, se abrirá directamente el tablero. La búsqueda incluye tareas, nombres de archivos, rutinas, equipos e historial ya cargados. No lee el contenido de los archivos.
 
 Las tareas se guardan en `local-data/drafts.sqlite`. El texto que aún no hayas enviado solo se conserva durante la sesión. Mantén en privado el enlace de inicio. Para usar la aplicación nativa de Mac, instala las herramientas de línea de comandos de Xcode, ejecuta `./desktop/build.sh` y abre `MiceCrew.app` en la carpeta del proyecto.
 
@@ -54,6 +56,8 @@ Las tareas se guardan en `local-data/drafts.sqlite`. El texto que aún no hayas 
 | Programar envíos o seguir rutinas de otras aplicaciones | — | Worker + D1 |
 | Enviar archivos y descargar resultados | — | Almacenamiento privado R2 opcional |
 
+En una tarea directa puedes enviar más mensajes antes de que el asistente la acepte, durante el trabajo o después de que termine. Una pregunta posterior reabre la misma tarea y conserva los informes y el historial de archivos. Usa **Nuevo chat** para asignar otra tarea.
+
 Cada espacio de trabajo tiene **un propietario** y admite varias cuentas de asistentes. El código incluye el tablero, el servidor MCP local, el Worker de Cloudflare, las migraciones de la base de datos y las herramientas de despliegue. Cloudflare y los proveedores de IA pueden cobrar por sus servicios.
 
 ## Conectar un asistente
@@ -63,7 +67,7 @@ Abre la carpeta del proyecto en Codex y explica lo que necesitas. También puede
 > Help me deploy MiceCrew to my Cloudflare account. Start with a local check and show me the plan before making any cloud changes.
 
 1. Empieza con [un despliegue solo de texto](docs/CODEX.md). Protege la ruta `/admin` con Cloudflare Access y permite el acceso únicamente a tu dirección de correo. Puedes añadir R2 más adelante.
-2. Inicia sesión en MiceCrew. En **Conexiones**, [vincula una cuenta](docs/PAIRING.md) y confirma que los códigos coinciden.
+2. Inicia sesión, abre **Equipos** y pulsa **Vincular** junto a la [primera cuenta](docs/PAIRING.md). Compara los códigos en ambas pantallas antes de aceptar.
 3. Envía una tarea que solo requiera responder `MICE-OK`. Pide al asistente que consulte su bandeja. Comprueba que la respuesta aparece en el tablero antes de configurar avisos o rutinas.
 
 Cada asistente trabaja en su propia aplicación y debe aceptar las tareas en cola. Hay perfiles para ChatGPT Dot, Claude Duet, Grok Bot y Meta Muse. La compatibilidad depende de la cuenta, el soporte de MCP remoto y las URL de retorno de OAuth.

@@ -14,20 +14,26 @@ export async function snapshot(env, rev) {
   if (rev === String(stamp)) return { unchanged: true };
   const [people, tasks, history] = await db.batch([
     db.prepare(
-      "SELECT agent,provider,name,archived,version,armed,pair_id,oauth,approval,expires,grant_id IS NOT NULL AS linked,refresh_until,hook_until,seen,tracking FROM roles",
+      "SELECT agent,provider,name,archived,version,armed,pair_id,oauth,approval,expires,code_until,grant_id IS NOT NULL AS linked,refresh_until,hook_until,seen,tracking FROM roles",
     ),
     db
       .prepare(
         `SELECT id,title,detail,agent,ext,version,updated,note,answer,who,status,delivery,schedule_id,scheduled_for,run_started,skip_reason,skipped_count FROM tasks WHERE id IN (SELECT id FROM tasks WHERE ${active}) OR id IN (SELECT task_id FROM files WHERE direction='output' AND state='ready' AND expires>?) OR id IN (SELECT id FROM tasks WHERE status IN ('done','cancelled') ORDER BY updated DESC LIMIT 100) ORDER BY updated DESC`,
       )
       .bind(now),
-    db.prepare("SELECT * FROM history ORDER BY seq DESC LIMIT 500"),
+    db.prepare(`SELECT h.*,
+      CASE WHEN h.who='owner' AND h.status='queued' THEN EXISTS(
+        SELECT 1 FROM history first WHERE first.task=h.task AND first.seq<h.seq
+      ) ELSE 0 END AS queued_reply
+      FROM history h ORDER BY h.seq DESC LIMIT 500`),
   ]);
   const roles = people.results;
   return {
     ...(env.FILES ? await fileSummary(env) : { files: [], storage: null }),
     schedules: await scheduleSummary(db, roles, now),
     origin: env.ORIGIN,
+    supportsFollowUp: true,
+    supportsConsecutiveReplies: true,
     rev: stamp,
     agents: Object.fromEntries(roles.map((r) => [r.agent, r.name])),
     machines: roles.map(({ agent, provider, name, archived, version }) => ({
@@ -49,6 +55,18 @@ export async function snapshot(env, rev) {
     armed: roles
       .filter((p) => p.armed > now)
       .map(({ agent, armed }) => ({ agent, armed })),
+    // Approval and the OAuth code exchange are two distinct transitions.
+    // Report only the deadline. A grant exists only after /token succeeds.
+    authorizing: roles
+      .filter(
+        (p) =>
+          !p.linked &&
+          ((p.pair_id && p.approval && p.expires > now) || p.code_until > now),
+      )
+      .map((p) => ({
+        agent: p.agent,
+        until: p.pair_id ? p.expires : p.code_until,
+      })),
     tracking: roles.filter((p) => p.tracking).map((p) => p.agent),
     hooks: roles
       .filter((p) => p.hook_until > now)
@@ -86,16 +104,30 @@ export async function manage(env, b) {
   }
   if (b.op === "reply" || b.op === "cancel") {
     const reply = b.op === "reply",
+      followUp = reply && b.follow_up === true,
       msg = reply ? str(b.answer) : "Canceled or stopped tracking";
+    // Only an explicit owner follow-up can resume a completed assignment.
+    // Keep unclaimed tasks queued. The version trigger appends each message
+    // to history, while answer remains the latest reply for older clients.
+    const eligible = followUp
+      ? `ext IS NULL AND schedule_id IS NULL AND agent=?
+         AND ((status IN ('queued','working') AND who='owner')
+           OR (status IN ('working','done') AND who=agent)) AND EXISTS(
+           SELECT 1 FROM roles r WHERE r.agent=tasks.agent AND r.archived=0
+           AND r.grant_id IS NOT NULL AND r.refresh_until>?)`
+      : reply
+        ? "ext IS NULL AND status IN ('waiting','blocked')"
+        : active;
     const t = await db
       .prepare(
-        "UPDATE tasks SET version=version+1,updated=?,entry=?,who='owner',status=?,answer=CASE WHEN ?=1 THEN ? ELSE answer END,tries=0,retry_at=?,delivery=CASE WHEN ?=1 AND EXISTS(SELECT 1 FROM roles WHERE roles.agent=tasks.agent AND provider IN ('grok','dot')) THEN 'pending' ELSE NULL END WHERE id=? AND version=? AND " +
-          (reply ? "ext IS NULL AND status IN ('waiting','blocked')" : active) +
+        "UPDATE tasks SET version=version+1,updated=?,entry=?,who='owner',status=CASE WHEN ?=1 AND status='queued' THEN 'queued' ELSE ? END,answer=CASE WHEN ?=1 THEN ? ELSE answer END,tries=0,retry_at=?,delivery=CASE WHEN ?=1 AND EXISTS(SELECT 1 FROM roles WHERE roles.agent=tasks.agent AND provider IN ('grok','dot')) THEN 'pending' ELSE NULL END WHERE id=? AND version=? AND " +
+          eligible +
           " RETURNING id,delivery",
       )
       .bind(
         now,
         msg,
+        +followUp,
         reply ? "working" : "cancelled",
         +reply,
         msg,
@@ -103,6 +135,7 @@ export async function manage(env, b) {
         +reply,
         str(b.id, 80),
         b.version,
+        ...(followUp ? [str(b.agent, 80), now] : []),
       )
       .first();
     check(t, "任務狀態已變，請重新整理。");
@@ -120,6 +153,21 @@ export async function manage(env, b) {
   switch (b.op) {
     case "arm":
       return arm(db, a, machine.provider, now);
+    case "closePairing": {
+      // A late click must not revoke a grant, reject a newer request, or
+      // affect a second account on the same platform.
+      const pending = b.id !== undefined;
+      check(pending ? b.armed === undefined : Number.isSafeInteger(b.armed));
+      return run(
+        `UPDATE roles SET armed=0,pair_id=NULL,ticket=NULL,oauth=NULL,expires=0
+         WHERE agent=? AND grant_id IS NULL AND approval IS NULL AND code_until<=?
+         AND ${pending ? "pair_id=? AND expires>?" : "pair_id IS NULL AND armed=? AND armed>?"}`,
+        a,
+        now,
+        pending ? str(b.id, 100) : b.armed,
+        now,
+      );
+    }
     case "revoke":
       return run(
         "UPDATE roles SET armed=0,pair_id=NULL,ticket=NULL,oauth=NULL,expires=0,approval=NULL,client=NULL,grant_id=NULL,code_hash=NULL,code_until=0,access_hash=NULL,access_until=0,refresh_hash=NULL,refresh_until=0,seen=0,tracking=0,hook=NULL,hook_id=NULL,hook_until=0 WHERE agent=?",
@@ -212,12 +260,32 @@ export async function call(env, s, name, b) {
   if (scheduleOps.includes(name)) return nativeCall(env, s, name, b);
   if (fileOps.includes(name)) return fileCall(env, s, name, b);
   if (name === "inbox") {
+    // Read the message batch and its version in a single snapshot. A direct
+    // task starts with the assignment and the agent's first event is claim.
+    // Neither counts as a reply or a report. Only a later report advances
+    // the boundary. seq orders even consecutive messages in the same ms.
     const { results } = await db
       .prepare(
-        `SELECT id AS task_id,version,title,detail,status,note,json_array_length(input_ids) AS original_input_count,answer AS last_owner_reply,updated FROM tasks WHERE agent=? AND ext IS NULL AND ${active} AND ${proof} ORDER BY updated ASC`,
+        `SELECT id AS task_id,version,title,detail,status,note,json_array_length(input_ids) AS original_input_count,answer AS last_owner_reply,updated,
+         CASE WHEN answer<>'' AND (who='owner' OR note='') THEN (
+           SELECT json_group_array(note) FROM (
+             SELECT h.note FROM history h
+             WHERE h.task=tasks.id AND h.who='owner' AND h.seq > COALESCE(
+               (SELECT r.seq FROM history r WHERE r.task=tasks.id AND r.who<>'owner'
+                AND r.seq > (SELECT min(c.seq) FROM history c WHERE c.task=tasks.id AND c.who<>'owner')
+                ORDER BY r.seq DESC LIMIT 1),
+               (SELECT min(a.seq) FROM history a WHERE a.task=tasks.id)
+             ) ORDER BY h.seq
+           )
+         ) ELSE '[]' END AS pending_owner_replies
+         FROM tasks WHERE agent=? AND ext IS NULL AND ${active} AND ${proof} ORDER BY updated ASC`,
       )
       .bind(a, a, s.grant_id)
       .all();
+    for (const item of results) {
+      item.pending_owner_replies = JSON.parse(item.pending_owner_replies);
+      item.owner_reply_pending = item.pending_owner_replies.length > 0;
+    }
     return { agent: a, items: results };
   }
   check(

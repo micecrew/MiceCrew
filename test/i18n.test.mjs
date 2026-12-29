@@ -28,7 +28,7 @@ const ui = (tag, saved, native, platform = "Win32") => {
   };
   return runInNewContext(
     source +
-      "\n;({catalogs, messages, errorMessages, language, locale, tr, localizeError, deploymentPrompt, assistantInstructions, reportingInstructions, scheduleReportExample, lang: document.documentElement.lang})",
+      "\n;({catalogs, messages, errorMessages, language, locale, tr, localizeError, deploymentPrompt, assistantText, reportingInstructions, scheduleReportExample, suggestedCadence, lang: document.documentElement.lang})",
     context,
   );
 };
@@ -127,18 +127,65 @@ test("user text remains verbatim and generated prompts stay English in each lang
   const unchanged = "Mi Mac ⌘C 中文 {name} | Trabajo";
   for (const lang of ["zh-Hant", "zh-Hans", "es", "en"]) {
     const u = ui(lang);
-    assert(u.tr("nextTask", { name: unchanged }).includes(unchanged));
+    assert(u.tr("followUp", { name: unchanged }).includes(unchanged));
     assert.equal(u.localizeError(unchanged), unchanged);
-    for (const name of [
-      "deploymentPrompt",
-      "assistantInstructions",
-      "scheduleReportExample",
-    ])
+    for (const name of ["deploymentPrompt", "scheduleReportExample"])
       assert.equal(u[name], en[name]);
+    for (const text of [
+      u.assistantText.setup("https://example.org/mcp"),
+      u.assistantText.common,
+      u.assistantText.routine,
+    ])
+      assert.doesNotMatch(text, /\p{Script=Han}/u);
+    assert.equal(u.assistantText.common, en.assistantText.common);
+    assert.match(u.assistantText.common, /pending_owner_replies/);
+    assert.doesNotMatch(
+      u.reportingInstructions("test", false),
+      /request_upload/,
+    );
+    assert.match(u.reportingInstructions("test", true), /request_upload/);
     for (const files of [true, false])
       assert.equal(
         u.reportingInstructions("test", files),
         en.reportingInstructions("test", files),
       );
+  }
+});
+
+test("schedule suggestions recognize all four languages without changing the owner's words", () => {
+  const { suggestedCadence } = ui("en-US");
+  for (const [text, minutes] of [
+    ["請每週整理", 10080],
+    ["请每小时查看", 60],
+    ["每隔 30 分钟检查", 30],
+    ["Every 2 hours", 120],
+    ["Por favor, cada semana revisa", 10080],
+    ["Cada día a las 10", 1440],
+    ["Cada 20 minutos", 20],
+  ])
+    assert.equal(suggestedCadence(text)?.minutes, minutes, text);
+  for (const text of ["Cada 5 minutos", "Check every hour", "复述每周计划"]) {
+    assert.equal(suggestedCadence(text), null, text);
+  }
+});
+
+test("the browser opening respects reduced motion, reloads and native ownership", async () => {
+  const js = readFileSync("public/opening.js", "utf8");
+  for (const { hash, native, reduce, hidden } of [
+    { hash: "#launch", reduce: true },
+    { hash: "" },
+    { hash: "#launch", native: "es" },
+    { hash: "#launch", hidden: true },
+  ]) {
+    const requests = [];
+    const context = {
+      document: { currentScript: null, hidden },
+      location: { hash },
+      window: { miceCrewLanguage: native },
+      matchMedia: () => ({ matches: reduce }),
+      fetch: (...args) => requests.push(args),
+    };
+    await runInNewContext(js + "\nstartBrowserOpening()", context);
+    assert.equal(requests.length, 0);
   }
 });

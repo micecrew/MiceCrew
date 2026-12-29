@@ -54,18 +54,27 @@ const locales = {
   es: "es",
 };
 const locale = () => locales[language];
-// The HTML title is the product name in both interface languages.
+// The HTML title is the product name in all interface languages.
 const productName = document.title;
 const messages = {
   schedules: ["排程", "Schedules"],
   schedule: ["排程", "Schedule"],
   composeTools: ["附件與任務選項", "Files and task options"],
-  nextTask: ["另開任務給 {name}", "New task for {name}"],
-  separateTask: [
-    "會選好同一台電腦，新任務不會帶入這段對話。",
-    "Start a separate task on this computer without the conversation.",
-  ],
+  newChat: ["新對話", "New chat"],
+  sideSearch: ["搜尋", "Search"],
+  sideFiles: ["檔案", "Files"],
+  sideTasks: ["任務", "Tasks"],
+  sideGroup: ["電腦分組", "Group by"],
+  sideManage: ["管理", "Manage"],
+  pairedComputers: ["已授權電腦", "Paired computers"],
+  moreRecents: ["顯示更多", "Show more"],
+  fewerRecents: ["顯示較少", "Show less"],
   scheduleRequest: ["交辦排程", "Request a schedule"],
+  requestFromAI: ["請 AI 排程", "Ask AI to schedule"],
+  scheduleWithFiles: [
+    "按「加入排程指令」會先回到草稿。確認派工後，附件和要求會一起送給 AI。請等 AI 回覆是否已排好。",
+    "Add the schedule prompt to return to your draft. Sending the task sends the files and request together. Wait for the AI to confirm the schedule.",
+  ],
   markTask: ["標記現有任務", "Mark existing task"],
   markSchedule: ["標記排程", "Mark schedule"],
   editMark: ["編輯本機標記", "Edit local mark"],
@@ -202,7 +211,6 @@ const messages = {
   schedTask: ["任務", "Task"],
   schedPlan: ["要求的排程", "Requested schedule"],
   schedNew: ["新增排程要求", "New schedule request"],
-  schedKeep: ["返回未送出的草稿", "Back to draft"],
   schedShow: ["排程詳情", "Schedule details"],
   schedOwnerMark: ["加上本機標記", "Add local mark"],
   schedTabMark: ["加上分頁標記", "Add tab mark"],
@@ -239,10 +247,36 @@ const messages = {
     "Write a task to save on this Mac",
   ],
   recents: ["最近任務", "Recents"],
+  recentRuns: ["{n} 次", "{n} runs"],
+  recentRunLabel: [
+    "{title}，已載入 {n} 次完成紀錄，查看排程",
+    "{title}, {n} completed runs loaded. View schedule",
+  ],
+  runHistoryLink: [
+    "查看這個排程的執行紀錄",
+    "View run history for this schedule",
+  ],
+  runContext: ["這是排程的單次結果", "This is a scheduled result"],
   jumpTo: ["選擇電腦", "Choose computer"],
+  dispatchRecipient: ["派給誰？", "Assign to"],
   quickSend: ["派給 {name}（Enter）", "Send to {name} (Enter)"],
   quickSave: ["儲存到本機（Enter）", "Save on Mac (Enter)"],
   quickReply: ["回覆 {name}…", "Reply to {name}…"],
+  followUp: ["繼續和 {name} 對話…", "Continue with {name}…"],
+  memoryHint: ["AI 可能忘記先前對話", "AI may forget earlier messages"],
+  memoryHelp: [
+    "助理會收到原任務、最近一次回報和你的新訊息。重要細節可以再提醒一次。",
+    "The assistant receives the task, its latest update and your new message. Repeat important details if needed.",
+  ],
+  followUpKey: [
+    "送出後，這項任務會回到進行中。",
+    "Sending a message reopens this task.",
+  ],
+  sendingReply: ["傳送中…", "Sending…"],
+  checkUnsent: [
+    "尚未確認送出的訊息已放回輸入框。請核對對話後再送出。",
+    "Unconfirmed messages are back in the composer. Check the conversation before resending.",
+  ],
   replyKey: [
     "Enter 送出，Shift + Enter 換行",
     "Enter to send, Shift + Enter for a new line",
@@ -311,7 +345,6 @@ const messages = {
   hideSidebar: ["收合側邊欄", "Hide sidebar"],
   showSidebar: ["展開側邊欄", "Show sidebar"],
   extras: ["設定與示範看板", "Settings and demo"],
-  syncSettings: ["同步設定", "Sync settings"],
   synced: ["{time} 更新", "Updated {time}"],
   activity: ["電腦動態", "Activity"],
   homeView: ["總覽顯示方式", "Overview view"],
@@ -356,8 +389,96 @@ const messages = {
     "尚未配對。展開其他電腦可先建立任務。",
     "No paired computers. Show other computers to prepare a task.",
   ],
-  manageOtherGrants: ["新增連線或重新授權（{n}）", "Pair or reconnect ({n})"],
-  hideOtherGrants: ["收合其他電腦", "Hide other computers"],
+  newConnection: ["新增連線", "New connection"],
+  pairStepOpen: ["開放配對", "Allow pairing"],
+  pairStepConnect: ["前往連線", "Connect in app"],
+  pairFirst: [
+    "先開放配對，再按 Connect",
+    "Allow pairing before you select Connect",
+  ],
+  pairFirstHelp: [
+    "先按下方按鈕，再到 {app} 新增連接器或按 Connect。這個視窗會顯示配對碼。",
+    "Use the button below first. Then add a connector or select Connect in {app}. The code will appear here.",
+  ],
+  pairOneAccount: [
+    "一次只連一個同平台帳號。請確認登入的是要收任務的帳號。",
+    "Pair one account per platform at a time. Check which account will receive tasks.",
+  ],
+  pairContinue: ["繼續配對 {name}", "Continue pairing {name}"],
+  pairConnectNow: ["現在到 {app} 按 Connect", "Select Connect in {app} now"],
+  pairGrokHelp: [
+    "首次設定可複製指令貼給 Grok Bot，或用下方網址新增遠端 MCP。按 Connect 後，這裡會自動顯示配對碼。",
+    "Paste the setup prompt into Grok Bot or add a remote MCP with the URL below. After you select Connect, the code appears here automatically.",
+  ],
+  pairAppHelp: [
+    "已有連接器就直接連線。第一次設定時，在 {app} 新增遠端 MCP，貼上網址並選 OAuth 自動註冊（DCR）。",
+    "If a connector exists, use it. Otherwise add a remote MCP in {app} using this URL and OAuth dynamic registration (DCR).",
+  ],
+  pairCopyURL: ["複製網址", "Copy URL"],
+  pairCopyPrompt: ["複製英文設定指令", "Copy setup prompt"],
+  pairGrokOverview: [
+    "配對後，Grok 就能查收任務和回報結果。想在派工時立即通知它，可再設定 Webhook，到時才需要網址和金鑰。",
+    "Pairing lets Grok check for work and report results. To notify Grok as soon as you assign work, set up an optional webhook afterwards. Only that step needs a URL and key.",
+  ],
+  pairRetryHelp: [
+    "剛才已按過 Connect？若授權頁提示尚未開放，請回該頁按「已開放，重試連線」。",
+    "Already selected Connect? If the authorization page asked you to allow pairing, go back and retry there.",
+  ],
+  closePairing: ["關閉配對", "Stop pairing"],
+  pairAuto: ["自動更新中 · 剩餘", "Auto-checking · Time left"],
+  pairCheckNow: [
+    "與授權頁的配對碼相同嗎？",
+    "Does this code match the authorization page?",
+  ],
+  pairCallback: ["查看授權回呼網址", "Show callback URL"],
+  pairDeny: ["拒絕配對", "Decline"],
+  pairFinishing: ["正在完成授權", "Finishing authorization"],
+  pairKeepPage: [
+    "已確認配對碼。請保留 {app} 的授權頁，連線成功後這裡會自動更新。",
+    "Code confirmed. Leave the {app} authorization page open. This panel will update when the connection is ready.",
+  ],
+  pairComplete: ["已連上 {name}", "Connected to {name}"],
+  pairDoneHelp: [
+    "這台電腦可以查收及回報分派給它的任務。",
+    "This computer can now read and report on its assigned tasks.",
+  ],
+  pairNotifyNext: [
+    "尚未設定喚醒通知。若要自動接單，請設定通知或定時查收。",
+    "To start automatically, set up notifications or schedule inbox checks.",
+  ],
+  pairManage: ["管理連線", "Manage connection"],
+  pairSetHook: ["設定即時通知", "Set up notifications"],
+  pairLater: ["稍後設定", "Set up later"],
+  hookOptional: ["即時通知（選用）", "Instant notifications (optional)"],
+  instantNotice: ["即時通知", "Instant notifications"],
+  autoPickup: ["如何自動接單", "Automatic pickup"],
+  hookOff: ["尚未設定", "Not configured"],
+  hookOn: ["已設定", "Configured"],
+  hookEdit: ["更新 Webhook 網址與金鑰", "Update webhook URL and key"],
+  hookSaved: [
+    "有新任務或新回覆時，MiceCrew 會通知 Grok。是否開始工作，請看任務有沒有顯示「已接單」。",
+    "MiceCrew will notify Grok about new assignments and replies. Check the task for confirmation that Grok has picked it up.",
+  ],
+  hookSetupTitle: ["在 Grok 建立通知", "Set up a routine in Grok"],
+  hookSetupBody: [
+    "將英文指令貼到已配對的 Grok Bot，請它建立 Webhook Routine。已有對應的 Routine 就直接使用。",
+    "Paste the prompt into the paired Grok Bot to set up a webhook routine. If you have one for this connection, reuse it.",
+  ],
+  hookFieldsTitle: ["從同一個 Routine 複製兩項資料", "Copy both values from the same routine"],
+  hookFieldsHelp: [
+    "網址指定要通知的 Routine，金鑰讓 Grok 驗證通知。只填在下方，請勿把金鑰貼進對話。",
+    "The URL selects the routine. The key authenticates notifications to Grok. Enter both below and keep the key out of chat.",
+  ],
+  hookUpdateHint: [
+    "若更換 Routine 或重設金鑰，請從同一個 Routine 重新複製兩項資料。留空不會影響目前設定。",
+    "If you change routines or rotate the key, copy both values from the same routine. Leaving this blank keeps the existing settings.",
+  ],
+  hookRemoveConfirm: [
+    "停止向這台 Grok 發送即時通知？MCP 配對會保留。Grok 仍可主動查收和回報。",
+    "Stop sending notifications to this Grok Bot? It will stay paired and can still check its inbox and report results.",
+  ],
+  pairEnded: ["配對逾時，請重新開放", "Pairing expired. Allow pairing again."],
+  pairTimedOut: ["已逾時", "Expired"],
   pairNotice: ["有 {n} 個配對請求待確認", "Pending pairing requests · {n}"],
   files: ["成果與附件", "Files & results"],
   attachments: ["任務附件", "Task files"],
@@ -435,6 +556,8 @@ const messages = {
     "Only confirmed downloads from this session appear here. Files stay in the project’s local-data/results/ folder after you sign out or close the app.",
   ],
   noMatchingFiles: ["找不到符合條件的檔案", "No matching files"],
+  matchesOtherTab: ["其他分頁有符合的檔案", "Matches in other tabs"],
+  showFileTab: ["查看「{tab}」的 {n} 份檔案", "View {tab} · {n}"],
   noInputs: ["目前沒有可用的輸入檔", "No inputs available"],
   noSaved: ["本次尚未儲存成果", "No results saved this session"],
   invalidSize: [
@@ -461,8 +584,8 @@ const messages = {
     "Files stay on this Mac until you confirm.",
   ],
   localFileHelp: [
-    "連上支援附件的雲端後，側欄會顯示「成果與附件」(⌘6)。選擇已配對電腦即可在確認派工時附檔。成果只在你按下下載時儲存。",
-    "When your cloud workspace supports files, Files & results (⌘6) appears in the sidebar. Attach files to tasks for paired computers. Results are saved only when you choose to download them.",
+    "連上支援附件的雲端後，側欄會顯示「檔案」(⌘6)。選擇已配對電腦即可在確認派工時附檔。成果只在你按下下載時儲存。",
+    "When your cloud workspace supports files, Files (⌘6) appears in the sidebar. Attach files to tasks for paired computers. Results are saved only when you choose to download them.",
   ],
   stopUpload: ["取消上傳", "Cancel upload"],
   retryFiles: ["重試派工", "Retry sending"],
@@ -522,11 +645,13 @@ const messages = {
   allProjects: ["所有專案", "All projects"],
   clearFilters: ["清除篩選", "Clear filters"],
   overviewMachines: ["電腦清單", "Directory"],
-  machinesHint: [
-    "每台電腦有獨立的分工、任務與連線設定。",
-    "Each computer has its own role, tasks and connection.",
-  ],
-  machineCount: ["使用中 {n}", "Active · {n}"],
+  otherComputers: ["其他電腦（{n}）", "Other computers ({n})"],
+  linkSettings: ["連線設定", "Connection"],
+  linkDevice: ["配對", "Pair"],
+  resumeLink: ["繼續配對", "Resume pairing"],
+  syncEnabled: ["同步已開啟", "Sync on"],
+  syncDisabled: ["同步已關閉", "Sync off"],
+  machineCount: ["電腦 {n}", "Computers · {n}"],
   archivedCount: ["已封存 {n}", "Archived · {n}"],
   archived: ["已封存", "Archived"],
   archiveMachine: ["封存電腦", "Archive computer"],
@@ -587,8 +712,8 @@ const messages = {
     "Rename this computer in the cloud from “{before}” to “{after}”. Roles and projects stay on your Mac.",
   ],
   registered: [
-    "已加入雲端，可在「連線與權限」開放配對。",
-    "Registered. Open Connections to pair this computer.",
+    "已加入雲端，請在「電腦管理」選擇這台電腦的「配對」。",
+    "Registered. Choose Pair next to this computer in Computers.",
   ],
   renameSent: ["已更新雲端名稱", "Cloud name updated"],
   samePlatformBusy: [
@@ -646,6 +771,10 @@ const messages = {
   cancelled: ["已撤回", "Canceled"],
   home: ["工作總覽", "Overview"],
   inbox: ["等我處理", "Needs attention"],
+  attentionTasks: ["{n} 件等我處理", "Needs you · {n}"],
+  attentionFiles: ["{n} 份待下載", "Downloads · {n}"],
+  attentionExpiry: ["{n} 份將在 24 小時內到期", "{n} expiring within 24h"],
+  attentionPlans: ["{n} 個排程需留意", "Schedule alerts · {n}"],
   board: ["任務看板", "Task board"],
   history: ["歷史紀錄", "History"],
   backlog: ["待辦與待接單", "To do & queued"],
@@ -728,10 +857,6 @@ const messages = {
   retry: ["重試連線", "Retry"],
   pairRequest: ["{name} 要求配對　{code}", "{name} wants to pair · {code}"],
   compareCode: ["核對配對碼", "Check code"],
-  approveTitle: [
-    "允許存取自己的任務？",
-    "Allow access to this assistant’s tasks?",
-  ],
   checkBoth: [
     "只在你剛發起連線且兩邊配對碼一致時允許。此連線可以讀取、領取和更新這位助理的任務。",
     "Only approve pairing if you just started it and both codes match. This connection can read, claim and update this assistant’s tasks.",
@@ -1013,20 +1138,26 @@ const messages = {
     "Closing this task won’t undo past actions. You may need to stop ongoing work in the original app. Continue?",
   ],
   museSetup: [
-    "請 Muse 建立自訂 Connector，選遠端 MCP 和 OAuth。連好後請它按你接受的頻率檢查任務，建議從每 30 分鐘開始。",
-    "Ask Muse to add a custom connector using remote MCP and OAuth. Schedule regular task checks, for example every 30 minutes.",
+    "若要自動接單，請 Muse 定時查收 MiceCrew 任務，例如每 30 分鐘一次。",
+    "For automatic pickup, ask Muse to check MiceCrew periodically, for example every 30 minutes.",
   ],
   duetSetup: [
-    "在 Claude 的 Connectors 加自訂連接器，使用 OAuth 自動註冊（DCR）。請 Duet 建立每小時檢查。若權限確認跳回 Duet，請在原處處理。",
-    "Add a custom connector in Claude using OAuth dynamic client registration (DCR). Ask Duet to check hourly. Confirm any requests for permission in Duet.",
+    "若要自動接單，請 Duet 定時查收 MiceCrew 任務，例如每小時一次。需要權限時，請回原 App 確認。",
+    "Ask Duet to check MiceCrew periodically, for example once an hour. Confirm permissions in Duet when asked.",
   ],
   grokSetup: [
-    "在 Grok Bot 新增自訂 MCP。建立 Webhook Routine，收到事件就檢查任務。將 Routine 的網址與金鑰填在下方，或只使用排程檢查。",
-    "Add a custom MCP in Grok Bot. Set up a Webhook Routine to check for tasks on each event. Enter its URL and key below or use scheduled checks.",
+    "MCP 讓 Grok 主動查收。若想一派工就通知它，請設定 Webhook。只用手動或定時查收可略過。",
+    "Grok can check its inbox through MCP. Add a webhook to notify it immediately when you assign work. Skip this for manual or scheduled checks.",
+  ],
+  pairHookCopy: ["複製英文通知指令", "Copy routine prompt"],
+  hookRuleCopy: ["複製英文執行規則", "Copy routine instructions"],
+  hookRuleHelp: [
+    "需要更新原 Routine 時，可將英文規則貼到它的指令欄。網址和金鑰可沿用。",
+    "To update the existing routine, paste these instructions into its prompt. Keep the same URL and key.",
   ],
   dotSetup: [
-    "在 ChatGPT 網頁版 Plugins 新增遠端 MCP，選 OAuth 自動註冊（DCR）。請在 Dot 的對話訂閱 task.ready 事件，收到事件就檢查任務。若沒有事件選項，改用定時檢查。",
-    "Add remote MCP in ChatGPT web under Plugins using OAuth dynamic client registration (DCR). Ask Dot to subscribe to task.ready or use scheduled checks if events aren’t available.",
+    "在 Dot 的對話訂閱 task.ready 事件，收到事件就檢查任務。若沒有事件選項，改用定時查收。",
+    "Ask Dot to subscribe to task.ready and check for work on each event. If events are unavailable, use scheduled checks.",
   ],
   exitForSetup: [
     "如要管理連線，請先返回你的工作台。",
@@ -1064,24 +1195,15 @@ const messages = {
     "已通過 Cloudflare Access 本人驗證。",
     "Signed in with Cloudflare Access.",
   ],
-  pairHelp: [
-    "選擇電腦，開放配對 10 分鐘。到原 App 加入以下 MCP 網址，再回來比對兩邊的配對碼。",
-    "Select a computer, start a 10-minute pairing window, add the MCP URL in its app and compare the codes.",
-  ],
   noAddress: [
     `暫時無法取得連線網址，請重新整理 ${productName}。`,
     `Connection URL unavailable. Refresh ${productName}.`,
   ],
-  noMcp: ["尚無 MCP 網址", "No MCP URL available"],
   lastContact: ["最近聯絡 {time}", "Last contact {time}"],
   hookEnabled: ["已設定喚醒通知", "Notifications enabled"],
   revokeFirst: [
     "請先解除舊授權，再重新開放配對。",
     "Revoke the expired access before opening pairing again.",
-  ],
-  pairingUntil: [
-    "已開放至 {time} · 關閉配對",
-    "Open until {time} · Close pairing",
   ],
   openPairing: ["開放配對 10 分鐘", "Allow pairing for 10 minutes"],
   syncExisting: ["同步既有任務與排程", "Sync existing tasks and schedules"],
@@ -1105,11 +1227,11 @@ const messages = {
     "Turning sync off keeps past reports and does not affect tasks assigned here.",
   ],
   saveGrok: ["儲存 Grok 通知設定", "Save Grok notifications"],
-  routineUrl: ["官方 Routine 網址", "Official Routine URL"],
-  hookKey: ["Webhook 金鑰（不含 Bearer）", "Webhook key (without Bearer)"],
+  routineUrl: ["Routine 的 Webhook 網址", "Routine webhook URL"],
+  hookKey: ["Webhook 金鑰", "Webhook key"],
   hookHelp: [
-    "回呼網址和金鑰會先加密再存入 D1。",
-    "The callback URL and key are encrypted before storage in D1.",
+    "網址和金鑰加密儲存。通知只含事件名稱、任務代號和版本，任務內容由 Grok 透過 MCP 讀取。",
+    "The URL and key are stored encrypted. Notifications contain only the event name, task ID and version. Grok reads task details through MCP.",
   ],
   removeHook: ["移除喚醒設定", "Remove notifications"],
   revoke: ["解除授權", "Revoke access"],
@@ -1117,7 +1239,12 @@ const messages = {
     "使此助理的連線失效並清除喚醒設定？",
     "Disconnect this assistant and remove its notification settings?",
   ],
+  copyCommon: ["複製英文共同指令", "Copy instructions"],
   commonRules: ["首次設定的共同規則", "Instructions for all assistants"],
+  instructions: [
+    "助理會先查收、接單，再回報進度和結果。這些規則已由 MCP 提供。若要寫進原 App 的自動化設定，可複製下方英文指令。",
+    "MCP already provides the rules for checking, claiming and reporting work. Copy them below if you need to add them to a routine in the original app.",
+  ],
   appName: [productName, productName],
   workspace: ["工作區", "Workspace"],
   myAgents: ["我的電腦", "My computers"],
@@ -1128,13 +1255,32 @@ const messages = {
   ],
   exitDemo: ["退出示範", "Exit demo"],
   search: ["搜尋任務與紀錄", "Search tasks & history"],
+  workspaceFind: ["搜尋工作區", "Search workspace"],
+  workspaceHint: ["搜尋任務、檔名、排程或電腦", "Search tasks, file names, schedules or computers"],
+  searchHistory: ["搜尋歷史紀錄", "Search history"],
+  findAll: ["全部", "All"],
+  findTasks: ["任務", "Tasks"],
+  findFiles: ["檔案", "Files"],
+  findSchedules: ["排程", "Schedules"],
+  findMachines: ["電腦", "Computers"],
+  findEvents: ["紀錄", "History"],
+  findRecent: ["最近的任務", "Recent tasks"],
+  findNothing: ["沒有相符的結果", "No matches found"],
+  findTry: ["試試其他關鍵字或切換類別。", "Try a different term or category."],
+  findBlank: ["可用電腦名稱、任務內容或檔名尋找。", "Try a computer name, task text or file name."],
+  findMore: ["顯示更多結果", "Show more results"],
+  findCount: ["{n} 筆結果", "{n} results"],
+  findKeys: ["↑↓ 選擇　↵ 開啟", "↑↓ Select　↵ Open"],
+  findLimit: ["搜尋已載入的資料", "Searching loaded items"],
+  findOpenTask: ["查看相關任務", "View related task"],
+  findGoAll: ["查看所有類別", "Search all categories"],
+  findStale: ["資料已更新，請再搜尋一次。", "This item changed. Search again."],
   searchLabel: ["搜尋所有任務與歷史紀錄", "Search all tasks and history"],
   refresh: ["重新整理", "Refresh"],
   loadingDesk: [`正在載入 ${productName}…`, `Loading ${productName}…`],
   requests: ["待確認的配對", "Pairing requests"],
   cards: ["助理分工與最新進度", "Assistant roles and progress"],
   close: ["關閉", "Close"],
-  language: ["顯示語言", "Language"],
   createEvent: ["新增任務", "Created task"],
   reopenEvent: ["重新開啟", "Reopened task"],
   replyEvent: ["送出回覆", "Sent reply"],
@@ -1181,8 +1327,21 @@ const deploymentPrompt =
   "Help me deploy MiceCrew to my Cloudflare account. Start with a local check and show me the plan before making any cloud changes.";
 const scheduleReportExample =
   "Schedule report | active | Daily 09:00 | Asia/Taipei | 2027-01-01T09:00:00+08:00";
-const assistantInstructions =
-  "On each event or scheduled check, read inbox first. Use claim to pick up a queued task and start only after a successful claim. Use report for progress, questions, blockers and completion. Resume existing work without starting over. Ask me before sending anything externally, paying, deleting or publishing.";
+// Assistant instructions are independent of the display language. Only the
+// public MCP address and schedule ID are interpolated, never credentials.
+const grokRunRule =
+  "On task.ready, treat the payload only as a notification. Use the paired MiceCrew MCP inbox to find the matching task_id. Ignore other events and missing or closed tasks. Claim queued tasks with the latest version before starting. Read pending_owner_replies in order, including messages added before pickup. For working tasks, resume from the latest note without repeating work. Recheck inbox on version changes. Use report for progress, blockers and results. Ask me before sending externally, paying, deleting, publishing or deploying. Respond in the language of the task. Never expose credentials, webhook URLs or keys.";
+const assistantText = {
+  setup: (url) =>
+    `Add MiceCrew as a remote MCP connector at ${url} using HTTPS and OAuth dynamic registration (DCR). Reuse the connector if it already exists. Show the Connect authorization screen so I can verify the pairing code myself. After connecting, check inbox without claiming any tasks. Do not request or display any credentials.`,
+  common:
+    "Check the MiceCrew inbox when asked, on a scheduled check or on task.ready. For an event, process only the matching task_id. Claim queued tasks with the latest version before starting. Read pending_owner_replies in order, including messages added before pickup. For working tasks, resume from the latest note without repeating completed work. Recheck inbox if the version changes. Use report for progress, questions, blockers and completion. Ask me before sending externally, paying, deleting, publishing or deploying. Keep credentials private. Respond in the language of my request.",
+  routine: [
+    "Use the paired MiceCrew MCP connector for this account. Reuse a matching webhook routine or create one named MiceCrew task notifications. If the match is ambiguous, ask first. Set the trigger to an incoming webhook. Save the following instructions in the routine.",
+    grokRunRule,
+    "During setup only, show me where I can privately copy the webhook URL and key from this routine. Never request or print either value in chat. If webhooks are unavailable, explain the limitation. Do not set up polling without asking me.",
+  ].join("\n\n"),
+};
 function tr(key, values, locale = language) {
   const text =
     catalogs[locale]?.labels[key] ??
@@ -1296,10 +1455,11 @@ function applyStaticCopy() {
   document.getElementById("query").placeholder = tr("search");
   document.getElementById("refresh").title =
     tr("refresh") + " " + shortcut("R");
-  document.getElementById("new").title = tr("newTask") + " " + shortcut("N");
+  document.getElementById("new").title = tr("newChat") + " " + shortcut("N");
   for (const key of document.querySelectorAll("kbd[data-shortcut]"))
     key.textContent = shortcut(key.dataset.shortcut);
-  document.getElementById("language").value = language;
+  for (const button of document.querySelectorAll("#language button"))
+    button.setAttribute("aria-pressed", String(button.lang === language));
   for (const id of ["showSidebar", "hideSidebar"])
     document.getElementById(id).title =
       tr(id) + "  " + shortcut(String.fromCharCode(92));

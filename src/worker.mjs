@@ -13,6 +13,7 @@ import {
   register,
   begin,
   confirmPair,
+  pairStyleHash,
   token,
   metadata,
 } from "./auth.mjs";
@@ -89,7 +90,7 @@ async function mcp(env, req) {
           tools: {},
           ...(s.provider === "dot" ? { events: {} } : {}),
         },
-        serverInfo: { name: "micecrew", version: "0.14.0" },
+        serverInfo: { name: "micecrew", version: "0.20.2" },
         instructions:
           (s.tracking ? scheduleGuide + "\n" : "") +
           instructions(!!env.FILES, s.tracking),
@@ -272,7 +273,10 @@ export default {
     r.headers.set("X-Content-Type-Options", "nosniff");
     r.headers.set(
       "Content-Security-Policy",
-      "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+      "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" +
+        (r.headers.get("Content-Type")?.startsWith("text/html")
+          ? `; style-src 'sha256-${pairStyleHash}'`
+          : ""),
     );
     return r;
   },

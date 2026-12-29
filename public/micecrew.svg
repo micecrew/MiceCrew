@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="100 100 824 824">
+  <title>MiceCrew</title>
+  <defs>
+    <path id="tile" d="M359 100H665C757 100 792 109 831 130C858 145 879 166 894 193C915 232 924 267 924 359V665C924 757 915 792 894 831C879 858 858 879 831 894C792 915 757 924 665 924H359C267 924 232 915 193 894C166 879 145 858 130 831C109 792 100 757 100 665V359C100 267 109 232 130 193C145 166 166 145 193 130C232 109 267 100 359 100Z"/>
+    <linearGradient id="night" x1="22%" y1="0%" x2="78%" y2="100%">
+      <stop stop-color="#414b7b"/>
+      <stop offset="0.46" stop-color="#1d2441"/>
+      <stop offset="1" stop-color="#0e152b"/>
+    </linearGradient>
+    <radialGradient id="light" cx="36%" cy="0%" r="72%">
+      <stop stop-color="#b3c5ff" stop-opacity=".11"/>
+      <stop offset="1" stop-color="#859bf0" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rim" x2="0" y2="1">
+      <stop stop-color="#e2eaff" stop-opacity=".55"/>
+      <stop offset=".18" stop-color="#ffffff" stop-opacity=".1"/>
+      <stop offset=".8" stop-color="#ffffff" stop-opacity=".03"/>
+      <stop offset="1" stop-color="#020514" stop-opacity=".24"/>
+    </linearGradient>
+    <linearGradient id="pink" x1="0%" y1="1%" x2="88%" y2="86%">
+      <stop stop-color="#ffdaee"/>
+      <stop offset="0.5" stop-color="#ff98c3"/>
+      <stop offset="1" stop-color="#f35194"/>
+    </linearGradient>
+    <linearGradient id="blue" x1="0%" y1="1%" x2="88%" y2="86%">
+      <stop stop-color="#d2efff"/>
+      <stop offset="0.5" stop-color="#7acbff"/>
+      <stop offset="1" stop-color="#466fff"/>
+    </linearGradient>
+    <linearGradient id="mint" x1="0%" y1="1%" x2="88%" y2="86%">
+      <stop stop-color="#c5fff2"/>
+      <stop offset="0.5" stop-color="#69f7d5"/>
+      <stop offset="1" stop-color="#07bcad"/>
+    </linearGradient>
+    <linearGradient id="peach" x1="0%" y1="1%" x2="88%" y2="86%">
+      <stop stop-color="#fff3b0"/>
+      <stop offset="0.5" stop-color="#ffd08b"/>
+      <stop offset="1" stop-color="#ff8444"/>
+    </linearGradient>
+    <!-- The two inner curves overlap slightly so the four fills meet cleanly at small sizes. -->
+    <path id="cursor" d="M-312-267Q-327-327-267-312L-47-257Q-6-247-39-218L-111-157C-60-198 60-198 111-157C10-214 -10 -55 0 0C-55 13 -215 -7 -157 -111L-218-39Q-247-6-257-47Z"/>
+    <mask id="letter" maskUnits="userSpaceOnUse" x="-360" y="-360" width="720" height="720">
+      <rect x="-360" y="-360" width="720" height="720" fill="white"/>
+      <path d="M-129 75L-107-81C-102-115-61-120-44-91L-3-21Q0-16 3-21L44-91C61-120 102-115 107-81L129 75C134 110 72 116 67 79L55 2L27 50C15 72-15 72-27 50L-55 2L-67 79C-72 116-134 110-129 75Z" fill="black"/>
+    </mask>
+  </defs>
+  <use xlink:href="#tile" fill="url(#night)"/>
+  <use xlink:href="#tile" fill="url(#light)"/>
+  <use xlink:href="#tile" fill="none" stroke="url(#rim)" stroke-width="6" transform="translate(3 3) scale(.99414)"/>
+  <g transform="translate(512 512) scale(1.022)" mask="url(#letter)">
+    <use xlink:href="#cursor" fill="url(#pink)"/>
+    <use xlink:href="#cursor" transform="rotate(90)" fill="url(#blue)"/>
+    <use xlink:href="#cursor" transform="rotate(180)" fill="url(#mint)"/>
+    <use xlink:href="#cursor" transform="rotate(270)" fill="url(#peach)"/>
+  </g>
+</svg>

@@ -6,8 +6,9 @@
 
 | 你的需求 | 選哪裡 | 到時間後會怎樣 |
 |---|---|---|
-| 每週請 Dot 研究商業作品的角色設計 | 雲端排程 → 工作台定時派工 | MiceCrew 定時派出一筆獨立任務，收件、對話、回覆及檔案流程與平常相同。 |
-| Muse 已在每三小時研究 Threads | 雲端排程 → 追蹤原 App 排程 | 由 Muse 原本的排程啟動。它須向工作台回報，工作台不再派一份。 |
+| 每週請 Dot 研究商業作品的角色設計 | 新增排程 → 由 MiceCrew 定時派工 | MiceCrew 定時派出一筆獨立任務，收件、對話、回覆及檔案流程與平常相同。 |
+| 讓 AI 在原 App 建立排程，並在每次執行後回報 | 新增排程 → 更改 → 請 AI 在原 App 設定 | 先派一筆設定任務，助理確認並登記後，由原 App 執行，MiceCrew 追蹤每次回報。 |
+| Muse 已在每三小時研究 Threads | 新增排程 → 更改 → 已有排程，只追蹤回報 | 由 Muse 原本的排程啟動。它須向工作台回報，工作台不再派一份。 |
 | 先保留本機標記，或請 Bot 在原平台設定平日、每月、自訂時區等要求 | 交辦與標記 | 保留原有草稿、標記和 Bot 的文字回報。要監看漏跑，還須登記成雲端排程。 |
 
 同一件事選一個地方負責啟動。**請勿同時開啟原 App 定時執行和工作台定時派工。** 在工作台暫停，僅停止往後的派工或監看。已派的任務可從對話另行撤回，原平台的排程仍由原平台控制。
@@ -28,8 +29,8 @@
 
 登記只建立「只追蹤回報」紀錄。已有固定代號的排程重複登記會讀回原設定。若原 App 改時、暫停或取消，請在工作台編輯或暫停對應的追蹤項目。助理只能報告差異，不能改寫工作台的排程設定。工作台暫停追蹤也不會停止原 App 的工作。
 
-1. 在「連線與權限」配對正確的電腦，開啟該台的「同步既有任務與排程」。也可以從「⋯ → 同步設定」進入。助理即可登記自己的原平台排程及回傳每輪成果。若助理還沒看到新工具，請在原平台重新整理連接器工具清單。
-2. 用「追蹤原 App 排程」登記相同的起始時間與週期。打開排程詳細頁，展開「查看指令與提醒設定」，可複製專屬回報指令，加入原平台的排程。也可讓支援的助理自行用 `register_schedule` 登記既有排程，只需登記一次。
+1. 在「電腦管理」配對正確的電腦，開啟該台連線設定中的「同步既有任務與排程」。助理即可登記自己的原平台排程及回傳每輪成果。若助理還沒看到新工具，請在原平台重新整理連接器工具清單。
+2. 用「已有排程，只追蹤回報」登記相同的起始時間與週期。打開排程詳細頁，展開「查看指令與提醒設定」，可複製專屬回報指令，加入原平台的排程。也可讓支援的助理自行用 `register_schedule` 登記既有排程，只需登記一次。
 3. 讓助理依以下規則回報。第一次先核對它在**排程執行時**能使用 MCP，並在工作台看見第一筆紀錄。只有原平台實際送來的資料才會出現，工作台無法自行掃描所有帳號。
 
 > When the original routine starts, call my_schedules and find the enabled schedule. Pass its schedule_id and exact current_slot as scheduled_for to begin_schedule_run. Never repeat completed work. Report with the returned task_id and latest version. If file tools are available, use request_upload for authorized results and verify delivery with list_files. Finish with a summary using report. Never include tokens in a report.

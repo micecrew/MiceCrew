@@ -23,16 +23,20 @@ final class Desk: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
   var filesMenuItem: NSMenuItem?
   var shuttingDown = false
   private var receivedPendingCount = false
+  private let sidebarKeys = ["taskLinks", "people", "recentBody"]
+  private let languageOptions = [
+    ("zh-Hant", "繁體中文"), ("zh-Hans", "简体中文"), ("en", "English"), ("es", "Español"),
+  ]
   private let languageKey = "MiceCrewUILanguage"
-  private let languages: Set<String> = ["zh-Hant", "zh-Hans", "en", "es"]
+  private var languages: Set<String> { Set(languageOptions.map { $0.0 }) }
   private var uiLanguage = "zh-Hant"
   private var testedLanguages = Set<String>()
-  private var loadingView: NSStackView?
+  private var loadingView: NSView?
   // The web view uses a different loopback port on every launch. Keep zoom
   // with the Mac app, independent of the website, language and workspace.
   private let zoomKey = "MiceCrewZoomPercent"
   private let zoomSteps = [75, 80, 90, 100, 110, 125, 150]
-  private lazy var zoomDefaults: UserDefaults = testing
+  private lazy var uiDefaults: UserDefaults = testing
     ? UserDefaults(suiteName: testRoot.lastPathComponent)! : .standard
   private var zoomPercent = 100
   private var zoomMenu: NSMenuItem?
@@ -105,7 +109,7 @@ final class Desk: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
       percent = sender.tag
     }
     zoomPercent = percent
-    zoomDefaults.set(percent, forKey: zoomKey)
+    uiDefaults.set(percent, forKey: zoomKey)
     page.pageZoom = CGFloat(percent) / 100
     updateZoomMenu()
     if !testing { showZoomBadge() }
@@ -148,8 +152,8 @@ final class Desk: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
           zoomCommands.map({ $0.keyEquivalent }) == ["+", "-", "0", "="],
           zoomCommands[3].allowsKeyEquivalentWhenHidden, zoomCommands[3].isHidden,
           zoomPercent == 100, page.pageZoom == 1 else { return false }
-    zoomDefaults.set(500, forKey: zoomKey)
-    guard readZoom(zoomDefaults) == 100 else { return false }
+    uiDefaults.set(500, forKey: zoomKey)
+    guard readZoom(uiDefaults) == 100 else { return false }
     changeZoom(zoomCommands[0])
     guard zoomPercent == 110 else { return false }
     changeZoom(zoomCommands[3])
@@ -173,10 +177,20 @@ final class Desk: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
   }
 
   private func showStartup(in host: NSView) {
+    // Cover the initial blank WebKit frame with the first shot's background.
+    // Only show a spinner if the local service actually takes time to start.
+    let cover = NSView(frame: host.bounds)
+    cover.autoresizingMask = [.width, .height]
+    cover.wantsLayer = true
+    let dark = host.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+    cover.layer?.backgroundColor = dark
+      ? NSColor(srgbRed: 0.090, green: 0.094, blue: 0.102, alpha: 1).cgColor
+      : NSColor(srgbRed: 0.949, green: 0.949, blue: 0.937, alpha: 1).cgColor
+    host.addSubview(cover)
+    loadingView = cover
     let spinner = NSProgressIndicator()
     spinner.style = .spinning
     spinner.controlSize = .regular
-    spinner.startAnimation(nil)
     let title = NSTextField(labelWithString: label("正在開啟 \(appName)", "Opening \(appName)", "正在打开 \(appName)", "Abriendo \(appName)"))
     title.font = .systemFont(ofSize: 18, weight: .semibold)
     let detail = NSTextField(
@@ -185,17 +199,21 @@ final class Desk: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
     detail.textColor = .secondaryLabelColor
     detail.preferredMaxLayoutWidth = 440
     let stack = NSStackView(views: [spinner, title, detail])
-    loadingView = stack
+    stack.isHidden = true
     stack.orientation = .vertical
     stack.alignment = .centerX
     stack.spacing = 13
     stack.translatesAutoresizingMaskIntoConstraints = false
-    host.addSubview(stack)
+    cover.addSubview(stack)
     NSLayoutConstraint.activate([
-      stack.centerXAnchor.constraint(equalTo: page.centerXAnchor),
-      stack.centerYAnchor.constraint(equalTo: page.centerYAnchor),
+      stack.centerXAnchor.constraint(equalTo: cover.centerXAnchor),
+      stack.centerYAnchor.constraint(equalTo: cover.centerYAnchor),
       detail.widthAnchor.constraint(equalToConstant: 440),
     ])
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) { [weak stack, weak spinner] in
+      stack?.isHidden = false
+      spinner?.startAnimation(nil)
+    }
     DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self, weak detail] in
       guard let self, self.loadingView != nil, self.port == nil else { return }
       detail?.stringValue = self.label(
@@ -219,7 +237,10 @@ final class Desk: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
     if let saved = UserDefaults.standard.string(forKey: languageKey), languages.contains(saved) {
       return saved
     }
-    let preferred = Locale.preferredLanguages.first ?? "en"
+    let preferred = Locale.preferredLanguages.first {
+      let code = $0.lowercased().prefix { $0 != "-" && $0 != "_" }
+      return ["zh", "es", "en"].contains(String(code))
+    } ?? "en"
     let parts = preferred.lowercased().split(whereSeparator: { $0 == "-" || $0 == "_" })
     if parts.first == "es" { return "es" }
     guard parts.first == "zh" else { return "en" }
@@ -227,28 +248,48 @@ final class Desk: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
     if parts.contains("hans") { return "zh-Hans" }
     return parts.contains(where: { ["tw", "hk", "mo"].contains(String($0)) }) ? "zh-Hant" : "zh-Hans"
   }
-  private func installLanguage(_ controller: WKUserContentController) {
+  private func installPreferences(_ controller: WKUserContentController) {
     // The page is ephemeral and loads on a new local port at every launch.
     controller.removeAllUserScripts()
     let code = uiLanguage
+    let sections = sidebarKeys.compactMap { id -> String? in
+      guard let value = uiDefaults.object(forKey: "MiceCrew.Sidebar." + id) as? Bool
+        else { return nil }
+      return "\(id):\(value)"
+    }.joined(separator: ",")
     let script = WKUserScript(
-      source: "window.miceCrewLanguage = '\(code)'", injectionTime: .atDocumentStart,
+      source: "window.miceCrewLanguage = '\(code)';window.miceCrewSidebar = {\(sections)}",
+      injectionTime: .atDocumentStart,
       forMainFrameOnly: true)
     controller.addUserScript(script)
+  }
+  private func installOpening(_ controller: WKUserContentController) {
+    // Run separately from the board's JS and its native message handlers.
+    // Missing art or reduced motion should go straight to the workspace.
+    guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+          let script = Bundle.main.url(forResource: "opening", withExtension: "js"),
+          let art = Bundle.main.url(forResource: "Opening", withExtension: "json"),
+          let source = try? String(contentsOf: script, encoding: .utf8),
+          let outlines = try? String(contentsOf: art, encoding: .utf8) else { return }
+    controller.addUserScript(WKUserScript(
+      source: "(() => {\n\(source)\nplayOpening(\(outlines), '\(uiLanguage)');\n})();",
+      injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: .defaultClient))
   }
   let project = Bundle.main.bundleURL.deletingLastPathComponent()
   func applicationDidFinishLaunching(_ notification: Notification) {
     uiLanguage = initialLanguage()
-    zoomPercent = readZoom(zoomDefaults)
+    zoomPercent = readZoom(uiDefaults)
     buildMenu()
     let conf = WKWebViewConfiguration()
     conf.websiteDataStore = .nonPersistent()
     conf.userContentController.add(self, name: "pending")
     conf.userContentController.add(self, name: "filesAvailable")
     conf.userContentController.add(self, name: "language")
+    conf.userContentController.add(self, name: "sidebar")
     conf.userContentController.addScriptMessageHandler(
       self, contentWorld: .page, name: "scheduleMarks")
-    installLanguage(conf.userContentController)
+    installPreferences(conf.userContentController)
+    installOpening(conf.userContentController)
     page = WKWebView(frame: .zero, configuration: conf)
     page.pageZoom = CGFloat(zoomPercent) / 100
     page.navigationDelegate = self
@@ -375,6 +416,17 @@ final class Desk: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
       return menu
     }
     let menu = sub(appName)
+    // Language names remain available when the sidebar is hidden.
+    let languages = NSMenu(title: label("語言", "Language", "语言", "Idioma"))
+    for (index, (code, name)) in languageOptions.enumerated() {
+      let item = languages.addItem(
+        withTitle: name, action: #selector(chooseLanguage(_:)), keyEquivalent: "")
+      item.tag = index
+      item.target = self
+      item.state = code == uiLanguage ? .on : .off
+    }
+    menu.addItem(withTitle: languages.title, action: nil, keyEquivalent: "").submenu = languages
+    menu.addItem(.separator())
     menu.addItem(
       withTitle: label("隱藏 \(appName)", "Hide \(appName)", "隐藏 \(appName)", "Ocultar \(appName)"), action: #selector(NSApplication.hide(_:)),
       keyEquivalent: "h")
@@ -383,8 +435,9 @@ final class Desk: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
       keyEquivalent: "q")
     let task = sub(label("任務", "Tasks", "任务", "Tareas"))
     for (name, sel, key) in [
-      (label("新增任務", "New Task", "新建任务", "Nueva tarea"), #selector(add), "n"),
-      (label("搜尋", "Search", "搜索", "Buscar"), #selector(search), "f"),
+      (label("新對話", "New Chat", "新对话", "Nuevo chat"), #selector(add), "n"),
+      (label("搜尋整個工作區", "Search Workspace", "搜索工作区", "Buscar en el espacio"), #selector(search), "k"),
+      (label("在目前頁面尋找", "Find on Page", "在当前页面查找", "Buscar en la página"), #selector(findOnPage), "f"),
       (label("重新整理", "Refresh", "刷新", "Actualizar"), #selector(refresh), "r"),
     ] {
       task.addItem(withTitle: name, action: sel, keyEquivalent: key).target = self
@@ -438,7 +491,7 @@ final class Desk: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
   }
   func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
     let menu = NSMenu()
-    menu.addItem(withTitle: label("新增任務", "New Task", "新建任务", "Nueva tarea"), action: #selector(add), keyEquivalent: "")
+    menu.addItem(withTitle: label("新對話", "New Chat", "新对话", "Nuevo chat"), action: #selector(add), keyEquivalent: "")
       .target = self
     let inbox = menu.addItem(
       withTitle: label("等我處理", "Needs Attention", "待我处理", "Requiere atención"), action: #selector(navigate(_:)),
@@ -474,16 +527,24 @@ final class Desk: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
       filesMenuItem?.isHidden = !enabled
       return
     }
+    if message.name == "sidebar" {
+      guard let body = message.body as? [String: Any],
+            let id = body["id"] as? String, sidebarKeys.contains(id),
+            let expanded = body["expanded"] as? Bool else { return }
+      uiDefaults.set(expanded, forKey: "MiceCrew.Sidebar." + id)
+      installPreferences(userContentController)
+      return
+    }
     if message.name == "language" {
       guard let code = message.body as? String, languages.contains(code) else { return }
       uiLanguage = code
-      if !testing { UserDefaults.standard.set(code, forKey: languageKey) }
-      installLanguage(userContentController)
+      uiDefaults.set(code, forKey: languageKey)
+      installPreferences(userContentController)
       buildMenu()
       if testing {
         let expected = [
-          "en": ("Quit MiceCrew", "New Task"), "zh-Hant": ("結束 MiceCrew", "新增任務"),
-          "zh-Hans": ("退出 MiceCrew", "新建任务"), "es": ("Salir de MiceCrew", "Nueva tarea"),
+          "en": ("Quit MiceCrew", "New Chat"), "zh-Hant": ("結束 MiceCrew", "新對話"),
+          "zh-Hans": ("退出 MiceCrew", "新对话"), "es": ("Salir de MiceCrew", "Nuevo chat"),
         ]
         if let titles = expected[code], window.title == "MiceCrew",
            NSApp.mainMenu?.items.first?.submenu?.items.last?.title == titles.0,
@@ -500,6 +561,11 @@ final class Desk: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
     }
     NSApp.dockTile.badgeLabel = count == 0 ? nil : (count > 99 ? "99+" : String(count))
   }
+  @objc private func chooseLanguage(_ sender: NSMenuItem) {
+    guard languageOptions.indices.contains(sender.tag) else { return }
+    let code = languageOptions[sender.tag].0
+    page.evaluateJavaScript("void changeLanguage('\(code)')")
+  }
   @objc func navigate(_ sender: NSMenuItem) {
     showWindow()
     page.evaluateJavaScript("void navigatePage(\(sender.tag))")
@@ -510,6 +576,7 @@ final class Desk: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
       "if (!document.querySelector('dialog').open) document.getElementById('new').click()")
   }
   @objc func search() { page.evaluateJavaScript("void focusSearch()") }
+  @objc func findOnPage() { page.evaluateJavaScript("void focusPageSearch()") }
   @objc func refresh() { page.evaluateJavaScript("void refresh(true)") }
   func webView(
     _ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
@@ -551,6 +618,8 @@ final class Desk: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
   }
   func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
     guard port != nil, webView.url?.host == "127.0.0.1" else { return }
+    // The animation belongs only to the initial document, including on reload.
+    installPreferences(webView.configuration.userContentController)
     webView.pageZoom = CGFloat(zoomPercent) / 100
     loadingView?.removeFromSuperview()
     loadingView = nil
@@ -642,7 +711,21 @@ final class Desk: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
           self.fail("Missing window or Dock labels for \(self.languages.subtracting(self.testedLanguages))")
           return
         }
-        print("WKWebView " + report + ", Dock count and four languages, zoom shortcuts, bounds and preferences")
+        guard let saved = UserDefaults(suiteName: self.testRoot.lastPathComponent),
+              self.sidebarKeys.allSatisfy({ saved.bool(forKey: "MiceCrew.Sidebar." + $0) })
+        else {
+          self.fail("Sidebar preferences did not persist independently of demo changes")
+          return
+        }
+        guard saved.string(forKey: self.languageKey) == self.uiLanguage,
+              let options = NSApp.mainMenu?.items.first?.submenu?.items.first?.submenu?.items,
+              options.map({ $0.title }) == self.languageOptions.map({ $0.1 }),
+              options.map({ $0.state }) == self.languageOptions.map({ $0.0 == self.uiLanguage ? .on : .off })
+        else {
+          self.fail("Saved language and native menu selection do not match")
+          return
+        }
+        print("WKWebView " + report + ", Dock count and language, zoom shortcuts, bounds and preferences")
         NSApp.terminate(nil)
       case .failure(let error):
         self.fail("WKWebView: " + String(describing: error))
@@ -689,7 +772,7 @@ final class Desk: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
     if child.isRunning { child.terminate() }
     if testing {
       if child.isRunning { child.waitUntilExit() }
-      zoomDefaults.removePersistentDomain(forName: testRoot.lastPathComponent)
+      uiDefaults.removePersistentDomain(forName: testRoot.lastPathComponent)
       try? FileManager.default.removeItem(at: testRoot)
     }
   }

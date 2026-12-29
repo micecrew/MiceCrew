@@ -11,6 +11,7 @@ let platformFilter = "",
   layoutChoice = "";
 let registry = new Map();
 let showLocalMachines = false;
+let otherMachinesOpen = false;
 let grouping =
   localStorage.getItem("micecrew.groupBy") === "project"
     ? "project"
@@ -104,6 +105,7 @@ function clearGroup() {
 function resetMachines() {
   clearGroup();
   archiveView = false;
+  otherMachinesOpen = false;
 }
 function indexMachines() {
   registry = new Map(model.machines.map((m) => [m.agent, m]));
@@ -132,13 +134,9 @@ function machinesNav() {
     (list.length > 1 && grouping === "project" && names.length > 0);
   document.querySelector(".side-machines").hidden = !list.length;
   const picker = $("groupComputers");
-  picker.hidden = list.length < 2 || !names.length;
-  document.querySelector(".side-machines span").textContent = tr(
-    !preview && !model.local
-      ? "grantedTitle"
-      : picker.hidden
-        ? "myAgents"
-        : "groupTitle",
+  $("groupChoice").hidden = list.length < 2 || !names.length;
+  $("foldMachines").querySelector("span").textContent = tr(
+    !preview && !model.local ? "pairedComputers" : "myAgents",
   );
   picker.disabled = false;
   picker.replaceChildren(
@@ -169,7 +167,7 @@ function machinesNav() {
         )
       : list;
     if (!members.length) continue;
-    if (sorted) {
+    if (sorted && (projectGrouping || list.length > 6)) {
       const label = projectGrouping ? p || tr("noProject") : providerNames[p];
       const heading = el("div", label, "provider-heading cut");
       heading.title = label;
@@ -208,9 +206,6 @@ function machinesNav() {
     if (top < 0 || top + selected.offsetHeight > $("people").clientHeight)
       $("people").scrollTop += top - 30;
   }
-  $("quickMachine").hidden = preview;
-  $("quickMachine").title = tr("newMachine");
-  $("quickMachine").disabled = false;
 }
 function filterMachines(list = machines(), showReset = true) {
   const selectors = el("div", "", "filter-set");
@@ -367,7 +362,7 @@ function managerList(q) {
   const count = all.filter((m) => !m.archived).length;
   const visible = all.filter((m) => !!m.archived === archiveView);
   $("section").textContent = tr("overviewMachines");
-  $("count").textContent = String(visible.length);
+  $("count").textContent = "";
   controls.replaceChildren(
     segmented(
       [
@@ -414,77 +409,106 @@ function managerList(q) {
     list.append(none);
     return;
   }
-  const labels = el("div", "", "machine-line labels");
-  for (const key of [
-    "roleOrName",
-    "roleColumn",
-    "machineStatus",
-    "openTasks",
-    "preferences",
-  ])
-    labels.append(el("span", tr(key)));
-  list.append(labels);
+  const cloud = !preview && !model.local && !archiveView;
+  const primary = [];
+  const others = [];
   for (const m of visible) {
     const a = m.agent;
-    const row = el("div", "", "machine-line");
-    row.dataset.machine = a;
-    const name = model.agents[a];
-    const main = btn(
-      "",
-      () => (m.archived ? archiveDialog(m) : viewMachine(a)),
-      "device-info",
-    );
-    const text = el("span");
-    text.append(
-      computerLabel(a, "b"),
-      el(
-        "small",
-        name === providerNames[m.provider] && m.agent === m.provider
-          ? tr("originalComputer")
-          : providerNames[m.provider],
-      ),
-    );
-    main.append(avatar(a), text);
-    main.title = name;
-    const role = el("div", "", "device-role");
-    role.title = [model.roles[a], m.project].filter(Boolean).join(" · ");
-    role.append(
-      el("b", model.roles[a] || tr("missingRole")),
-      el("small", m.project || tr("noProject")),
-    );
-    const [label, kind] = connection(a);
-    const link = btn(label, () => setup(a), "connection " + kind);
-    link.dataset.agent = a;
-    link.title = label + " · " + tr("connections");
-    if (preview || m.archived) link.disabled = true;
-    const work = currentWork(a);
-    const total = btn(
-      String(work.length),
-      () => {
-        viewMachine(a);
-        scope = "open";
-        renderPage();
-      },
-      "work-count",
-    );
-    total.title = tr("viewOpen");
-    total.disabled = m.archived;
-    if (work.some(needs)) total.classList.add("alert-count");
-    const actions = el("div", "", "device-actions");
-    if (m.archived)
-      actions.append(
-        btn(tr("restoreMachine"), () => archiveDialog(m), "link restore"),
-      );
-    else if (preview)
-      actions.append(square("arrow", tr("seeTasks"), () => go("home", a)));
-    else
-      actions.append(
-        square("edit", tr("editFor", { name }), () => editMachine(m)),
-        square("archive", tr("archiveMachine"), () => archiveDialog(m)),
-      );
-    row.append(main, role, link, total, actions);
-    list.append(row);
+    const show = !cloud || authorized(a) || pairingStage(a).until;
+    (show ? primary : others).push(m);
   }
+  for (const m of primary) list.append(machineRow(m, cloud));
+  if (!others.length) return;
+  const group = el("div", "", "other-computers");
+  if (primary.some((m) => authorized(m.agent)) && !q && !platformFilter && !projectFilter) {
+    group.id = "otherComputers";
+    group.hidden = !otherMachinesOpen;
+    const toggle = btn(tr("otherComputers", { n: others.length }), () => {
+      group.hidden = !group.hidden;
+      otherMachinesOpen = !group.hidden;
+      toggle.setAttribute("aria-expanded", String(otherMachinesOpen));
+    }, "other-toggle");
+    toggle.append(icon("down"));
+    toggle.setAttribute("aria-controls", group.id);
+    toggle.setAttribute("aria-expanded", String(otherMachinesOpen));
+    list.append(toggle);
+  }
+  for (const m of others) group.append(machineRow(m, cloud));
+  list.append(group);
+}
+function machineRow(m, cloud) {
+  const a = m.agent;
+  const row = el("div", "", "machine-line");
+  row.dataset.machine = a;
+  const name = model.agents[a];
+  const main = btn(
+    "",
+    () => (m.archived ? archiveDialog(m) : viewMachine(a)),
+    "device-info",
+  );
+  const text = el("span");
+  const role = [m.project, model.roles[a]].filter(Boolean).join(" · ");
+  text.append(computerLabel(a, "b"));
+  if (role || name !== providerNames[m.provider])
+    text.append(el("small", role || providerNames[m.provider]));
+  main.append(markedAvatar(a), text);
+  main.title = [...new Set([name, providerNames[m.provider], role])].filter(Boolean).join(" · ");
+  main.setAttribute("aria-label", m.archived ? name : tr("viewAgent", { name }));
+  const [label, kind] = connection(a);
+  const state = el("div", "", "device-state");
+  const status = el("span", label, "connection " + kind);
+  status.dataset.agent = a;
+  state.append(status);
+  if (authorized(a)) {
+    const synced = model.tracking.includes(a);
+    state.dataset.sync = String(synced);
+    state.append(el("small", tr(synced ? "syncEnabled" : "syncDisabled")));
+  }
+  const work = currentWork(a);
+  const total = btn(
+    tr("openCount", { n: work.length }),
+    () => {
+      viewMachine(a);
+      scope = "open";
+      renderPage();
+    },
+    "work-count",
+  );
+  total.title = tr("viewOpen");
+  total.disabled = m.archived;
+  if (work.some(needs)) total.classList.add("alert-count");
+  const actions = el("div", "", "device-actions");
+  if (m.archived)
+    actions.append(
+      btn(tr("restoreMachine"), () => archiveDialog(m), "link restore"),
+    );
+  else if (preview)
+    actions.append(square("arrow", tr("seeTasks"), () => go("home", a)));
+  else
+    actions.append(
+      square("edit", tr("editFor", { name }), () => editMachine(m)),
+      square("archive", tr("archiveMachine"), () => archiveDialog(m)),
+    );
+  row.append(main, total, state);
+  if (cloud) {
+    const register = !m.remote && model.multiMachine;
+    let action = "linkSettings";
+    if (register) action = "registerMachine";
+    else if (m.remote && !authorized(a) && !model.expired.includes(a)) {
+      const step = pairingStage(a).step;
+      if (step === "review") action = "compareCode";
+      else action = step === "ready" ? "linkDevice" : "resumeLink";
+    }
+    const link = btn(tr(action), () => {
+      if (register) registerDialog(m, true);
+      else setup(a);
+    }, "device-link");
+    link.setAttribute("aria-label", name + " · " + tr(action));
+    link.setAttribute("aria-haspopup", "dialog");
+    row.append(link);
+  }
+  row.append(actions);
+  return row;
 }
 function nextName(provider) {
   const names = new Set(machines().map((m) => m.name.toLowerCase()));
@@ -622,7 +646,7 @@ function archiveDialog(m) {
     ),
   );
 }
-function registerDialog(m) {
+function registerDialog(m, fromDirectory = false) {
   if (preview || !model.multiMachine || m.archived) return;
   const rename = m.remote;
   const { agent, name, provider } = m;
@@ -638,7 +662,9 @@ function registerDialog(m) {
         : tr("registrationHelp"),
     ),
     box(
-      btn(tr("back"), () => setup(agent)),
+      fromDirectory
+        ? btn(tr("cancel"), () => dlg.close())
+        : btn(tr("back"), () => setup(agent)),
       btn(
         label,
         () =>
@@ -652,7 +678,5 @@ function registerDialog(m) {
     ),
   );
 }
-for (const id of ["addMachine", "quickMachine"]) {
-  $(id).prepend(icon("plus"));
-  $(id).onclick = () => editMachine();
-}
+$("addMachine").prepend(icon("plus"));
+$("addMachine").onclick = () => editMachine();

@@ -25,10 +25,59 @@ Object.assign(messages, {
   planAlerts: ["有 {n} 個排程需要留意", "Schedules needing attention · {n}"],
   planSkip: ["排程未執行", "Skipped run"],
   planEdit: ["編輯排程", "Edit schedule"],
-  planDevice: ["執行電腦", "Computer"],
+  planDevice: ["派給誰？", "Assign to"],
+  planMonitorDevice: ["由哪台電腦回報？", "Reports from"],
+  planByDesk: ["由 MiceCrew 定時派工", "Schedule with MiceCrew"],
+  planByApp: ["請 AI 在原 App 設定", "Ask AI to schedule in its app"],
+  planByReport: ["已有排程，只追蹤回報", "Track an existing schedule"],
+  planDeskInfo: [
+    "每次到點就送出新任務，Mac 關機也能派工。",
+    "Send a new task each time, even when your Mac is off.",
+  ],
+  planAppInfo: [
+    "只送一次設定要求，等 AI 確認，再逐次回報。",
+    "Send one setup request. The AI confirms and reports each run.",
+  ],
+  planReportInfo: [
+    "工作留在原 App 執行，漏報時提醒你。",
+    "Keep it running in its app and get alerts for missed reports.",
+  ],
+  planSwitchMode: ["更改", "Change"],
+  planAtTime: ["何時執行？", "When"],
+  planReportTime: ["何時回報？", "Report due"],
+  planLocalTime: [
+    "時間依此 Mac 的時區 {zone}",
+    "Times use this Mac’s time zone · {zone}",
+  ],
   planMode: ["執行方式", "Run method"],
   planDispatch: ["自動派工", "Auto-dispatch"],
   planMonitor: ["只追蹤回報", "Track reports only"],
+  planNative: ["原 App 排程＋回報", "Schedule in app + report"],
+  planNativeNote: [
+    "只送出一次設定要求。AI 確認登記後才會出現在排程清單。",
+    "Sends one setup request. The schedule appears once the AI confirms registration.",
+  ],
+  planNativePrompt: [
+    "預覽任務與英文 MCP 指令",
+    "Preview task and English MCP instructions",
+  ],
+  planNativeSend: ["送出排程要求", "Send schedule request"],
+  planNativeShifted: [
+    "剛才的開始時間已過，已更新預覽。請確認下次時間再送出。",
+    "The start time has passed. Check the updated preview before sending.",
+  ],
+  planNativePreview: [
+    "{name} · 預計{time}開始，{repeat}執行並回報。",
+    "{name} · Start {time}, run and report {repeat}.",
+  ],
+  planNativeAuth: [
+    "請先在「連線與權限」配對這台電腦，再開啟「同步既有任務與排程」。",
+    "Pair this computer and enable “Sync existing tasks and schedules” in Connections.",
+  ],
+  planNativePending: [
+    "已送出設定要求。AI 確認登記後，這項排程才會出現在排程清單。",
+    "Request sent. The schedule will appear once the AI registers it.",
+  ],
   planDispatchNote: [
     "工作台會定時派工，Mac 可以關機。原 App 已有排程時，選「只追蹤回報」。",
     `${productName} sends tasks even when your Mac is off. If the other app already runs this task, choose “Track reports only”.`,
@@ -54,8 +103,13 @@ Object.assign(messages, {
     "This computer has no wake-up notification. Have the AI check its inbox regularly.",
   ],
   planTitle: ["名稱", "Name"],
-  planText: ["每次要做什麼？", "What should the AI do each time?"],
+  planText: ["要做什麼？", "What should the AI do?"],
   planFreq: ["重複", "Repeat"],
+  planDifferent: [
+    "你寫了「{phrase}」，目前設定為{current}",
+    "You wrote “{phrase}”. Current setting is {current}.",
+  ],
+  planUseFrequency: ["改為{value}", "Use {value}"],
   planEveryM: ["每 {n} 分鐘", "Every {n} min"],
   planEveryH: ["每 {n} 小時", "Every {n} hours"],
   planHourly: ["每小時", "Hourly"],
@@ -130,7 +184,7 @@ Object.assign(messages, {
     "簡述原 App 已在執行的工作，方便日後辨識",
     "Describe the existing routine so you can recognize it later",
   ],
-  planStartDispatch: ["建立自動派工", "Schedule task"],
+  planStartDispatch: ["建立排程", "Create schedule"],
   planStartMonitor: ["開始追蹤", "Track reports"],
   planPauseAuto: ["暫停派工", "Pause dispatch"],
   planResumeAuto: ["恢復派工", "Resume dispatch"],
@@ -386,9 +440,11 @@ function planReady(agent, mode) {
   );
 }
 function planHint(agent, mode) {
-  if (!authorized(agent)) return tr("planAuth");
-  if (mode === "monitor")
-    return model.tracking?.includes(agent) ? "" : tr("planActivate");
+  if (!authorized(agent))
+    return tr(mode === "native" ? "planNativeAuth" : "planAuth");
+  if (mode !== "dispatch" && !model.tracking?.includes(agent))
+    return tr("planActivate");
+  if (mode === "monitor") return "";
   return model.hooks?.some((x) => x.agent === agent && x.expires > Date.now())
     ? ""
     : tr("planPoll");
@@ -568,6 +624,65 @@ function planStartFields(first) {
   };
   return { dates, specific, at, start };
 }
+// "native" is a one-time setup request. It must never be saved through the
+// recurring dispatch endpoint. The paired app registers the actual monitor.
+function nativeScheduleRequest(instruction, title, startAt, minutes) {
+  const first = new Date(startAt);
+  const offset = -first.getTimezoneOffset();
+  const pad = (n) => String(n).padStart(2, "0");
+  const start =
+    localDateValue(first) +
+    "T" +
+    clock(+first) +
+    ":00" +
+    (offset < 0 ? "-" : "+") +
+    pad(Math.floor(Math.abs(offset) / 60)) +
+    ":" +
+    pad(Math.abs(offset) % 60);
+  const { head, tail } = scheduleTemplate(
+    "Every " + minutes + " min from " + start,
+    systemZone,
+    1,
+    true,
+    Boolean(model.storage),
+  );
+  return {
+    title: title || taskParts(instruction).title,
+    detail: [head, instruction, tail].join("\n\n"),
+  };
+}
+// Offer only an interval, never schedule based on free text. The date and
+// local time stay visible and editable. Ignore phrases inside the task body.
+function suggestedCadence(text) {
+  const start = text
+    .trim()
+    .normalize("NFKC")
+    .replace(/^(?:請|请|please\b|por favor\b),?\s*/i, "");
+  const simple =
+    /^(每天|每日|每週|每周|每小[時时]|(?:daily|weekly|hourly|every day|every week|every hour|cada día|todos los días|cada semana|cada hora|diariamente|semanalmente)\b)/i.exec(
+      start,
+    );
+  if (simple) {
+    const phrase = simple[1];
+    return {
+      phrase,
+      minutes: /週|周|week|semana/i.test(phrase)
+        ? 10080
+        : /小[時时]|hour|hora/i.test(phrase)
+          ? 60
+          : 1440,
+    };
+  }
+  const number =
+    /^(?:每(?:隔)?\s*|(?:every|cada)\s+)(\d{1,6})\s*(小[時时]|分[鐘钟]|(?:hours?|minutes?|horas?|minutos?)\b)/i.exec(
+      start,
+    );
+  if (!number) return null;
+  const minutes = Number(number[1]) * (/hour|hora|小[時时]/i.test(number[2]) ? 60 : 1);
+  return minutes >= 10 && minutes <= 525600
+    ? { phrase: number[0], minutes }
+    : null;
+}
 function planEditor(existing = null, fromWriter = false) {
   if (!canPlan() || busy || dlg.open) return;
   const possible = availableMachines()
@@ -578,10 +693,8 @@ function planEditor(existing = null, fromWriter = false) {
   const formNode = el("form", "", "cycle-form");
   const input = (key, name, type, max = 2000, required = true) =>
     field(tr(key), name, type, max, required);
-  const target = input("planDevice", "agent", "select"),
-    mode = input("planMode", "mode", "select");
-  const device = target.lastChild,
-    method = mode.lastChild;
+  const target = input("planDevice", "agent", "select");
+  const device = target.lastChild;
   for (const m of possible)
     device.add(
       new Option(
@@ -598,10 +711,55 @@ function planEditor(existing = null, fromWriter = false) {
       : "");
   if (!preselected) device.prepend(new Option(tr("jumpTo"), ""));
   device.value = preselected;
-  method.add(new Option(tr("planDispatch"), "dispatch"));
-  method.add(new Option(tr("planMonitor"), "monitor"));
-  method.value = existing?.mode || "dispatch";
-  device.disabled = method.disabled = !!existing;
+  device.disabled = !!existing;
+  const choice = el("details", "", "cycle-choice");
+  const currentMode = el("b");
+  const modeTitles = {
+    dispatch: "planByDesk",
+    native: "planByApp",
+    monitor: "planByReport",
+  };
+  if (!existing) {
+    const summary = el("summary");
+    summary.append(
+      icon("calendar"),
+      currentMode,
+      el("span", tr("planSwitchMode")),
+      icon("down"),
+    );
+    const methods = el("fieldset", "", "cycle-options");
+    methods.append(el("legend", tr("planMode")));
+    for (const [value, description] of [
+      ["dispatch", "planDeskInfo"],
+      ["native", "planAppInfo"],
+      ["monitor", "planReportInfo"],
+    ]) {
+      const radio = el("input");
+      Object.assign(radio, {
+        type: "radio",
+        name: "mode",
+        value,
+        checked: value === "dispatch",
+      });
+      const label = el("label");
+      const text = el("span");
+      text.append(el("b", tr(modeTitles[value])), el("small", tr(description)));
+      label.append(radio, text);
+      methods.append(label);
+    }
+    choice.append(summary, methods);
+    choice.ontoggle = () => {
+      if (choice.open) choice.scrollIntoView({ block: "nearest" });
+      else summary.scrollIntoView({ block: "nearest" });
+    };
+    methods.addEventListener("click", (event) => {
+      if (event.target.type !== "radio") return;
+      choice.open = false;
+      summary.focus({ preventScroll: true });
+    });
+    formNode.append(target);
+  }
+  const method = () => existing?.mode || formNode.elements.mode.value;
   const title = input("planTitle", "title", "text", 140, false),
     body = input("planText", "instruction", "textarea", 4000);
   body.lastChild.rows = 3;
@@ -612,10 +770,11 @@ function planEditor(existing = null, fromWriter = false) {
     Array.from(body.lastChild.value.trim().split("\n")[0])
       .slice(0, 48)
       .join("");
-  const first = new Date(
-    existing?.anchor ??
-      Math.ceil((Date.now() + 10 * 60000) / 3600000) * 3600000,
-  );
+  const first = new Date(existing?.anchor ?? Date.now());
+  if (!existing) {
+    first.setHours(9, 0, 0, 0);
+    if (first.getTime() <= Date.now()) first.setDate(first.getDate() + 1);
+  }
   const { dates, specific, at, start } = planStartFields(first);
   const frequency = input("planFreq", "frequency", "select"),
     select = frequency.lastChild;
@@ -623,7 +782,7 @@ function planEditor(existing = null, fromWriter = false) {
   for (const minutes of periods)
     select.add(new Option(cadence(minutes), String(minutes)));
   select.add(new Option(tr("planCustom"), "custom"));
-  const n = existing?.interval_minutes || 180;
+  const n = existing?.interval_minutes ?? 1440;
   select.value = periods.includes(n) ? String(n) : "custom";
   const numbers = (key, name, min, max, value) => {
     const x = input(key, name, "number");
@@ -651,10 +810,11 @@ function planEditor(existing = null, fromWriter = false) {
     e.append(a, b);
     return e;
   };
+  const limits = two(grace, timeout);
   details.append(
     el("summary", tr("planMore")),
     title,
-    two(grace, timeout),
+    limits,
     el(
       "small",
       tr("planZone", {
@@ -674,6 +834,55 @@ function planEditor(existing = null, fromWriter = false) {
   previewLine.append(icon("calendar"), summary);
   const period = () =>
     Number(select.value === "custom" ? custom.lastChild.value : select.value);
+  // Offer a correction only for a clear opening phrase. Never infer a time or save.
+  const mismatch = el("div", "", "cycle-mismatch");
+  const difference = el("span");
+  difference.setAttribute("role", "status");
+  const accept = btn(
+    "",
+    () => {
+      const standard = periods.includes(Number(accept.value));
+      if (!standard) custom.lastChild.value = accept.value;
+      select.value = standard ? accept.value : "custom";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      select.focus();
+      select.scrollIntoView({ block: "center" });
+    },
+    "link",
+  );
+  mismatch.append(difference, accept);
+  const checkFrequency = (interval) => {
+    const suggestion = !existing && suggestedCadence(body.lastChild.value);
+    mismatch.hidden =
+      !suggestion ||
+      !Number.isInteger(interval) ||
+      interval < 10 ||
+      interval > 525600 ||
+      interval === suggestion.minutes;
+    if (mismatch.hidden) return;
+    const { phrase, minutes: value } = suggestion;
+    const copy = tr("planDifferent", { phrase, current: cadence(interval) });
+    if (difference.textContent !== copy) difference.textContent = copy;
+    accept.value = String(value);
+    accept.textContent = tr("planUseFrequency", { value: cadence(value) });
+  };
+
+  const preview = el("details", "", "plan-preview");
+  const message = el("div", "", "prompt-preview");
+  message.tabIndex = 0;
+  message.setAttribute("role", "region");
+  message.setAttribute("aria-label", tr("planNativePrompt"));
+  message.append(el("b"), el("p"));
+  preview.append(el("summary", tr("planNativePrompt")), message);
+  const lengthWarning = el("small", tr("scheduleLong"), "cycle-warning");
+  let previewStart;
+  const request = (startAt, interval) =>
+    nativeScheduleRequest(
+      body.lastChild.value.trim(),
+      title.lastChild.value.trim(),
+      startAt,
+      interval,
+    );
 
   const defaultGrace = Math.min(15, n);
   let graceChanged = !!existing && existing.grace_minutes !== defaultGrace;
@@ -681,7 +890,17 @@ function planEditor(existing = null, fromWriter = false) {
     graceChanged = true;
   };
   const change = () => {
-    const monitor = method.value === "monitor";
+    const mode = method();
+    const monitor = mode === "monitor",
+      native = mode === "native";
+    const modeTitle = tr(modeTitles[mode]);
+    if (currentMode.textContent !== modeTitle)
+      currentMode.textContent = modeTitle;
+    target.firstChild.textContent = tr(
+      monitor ? "planMonitorDevice" : "planDevice",
+    );
+    timingTitle.textContent = tr(monitor ? "planReportTime" : "planAtTime");
+    note.hidden = !existing && mode === "dispatch";
     const interval = period(),
       anchor = start();
     const valid =
@@ -691,24 +910,40 @@ function planEditor(existing = null, fromWriter = false) {
       interval >= 10 &&
       interval <= 525600;
     if (!graceChanged && valid) grace.lastChild.value = Math.min(15, interval);
+    limits.hidden =
+      grace.lastChild.disabled =
+      timeout.lastChild.disabled =
+        native;
+    previewStart = native && valid ? planForecast(anchor, interval) : null;
+    const setupTask = previewStart ? request(previewStart, interval) : null;
+    formNode.querySelector(".cycle-alt")?.toggleAttribute("hidden", native);
+    const tooLong = setupTask?.detail.length > 4000;
+    preview.hidden = !setupTask;
+    lengthWarning.hidden = !tooLong;
+    fillSchedulePreview(message, setupTask);
     custom.hidden = custom.lastChild.disabled = select.value !== "custom";
     body.firstChild.textContent = tr(monitor ? "planExpected" : "planText");
     body.lastChild.placeholder = tr(
       monitor ? "planExpectedHint" : "planTaskHint",
     );
     note.textContent = tr(
-      monitor
-        ? "planMonitorNote"
-        : existing
-          ? "planEditNote"
-          : "planDispatchNote",
+      native
+        ? "planNativeNote"
+        : monitor
+          ? "planMonitorNote"
+          : existing
+            ? "planEditNote"
+            : "planDispatchNote",
     );
-    hint.textContent = device.value ? planHint(device.value, method.value) : "";
-    const ready = planReady(device.value, method.value);
+    hint.textContent = device.value ? planHint(device.value, mode) : "";
+    const ready = planReady(device.value, mode);
     hint.hidden = !hint.textContent;
     connect.hidden = !device.value || ready;
-    title.lastChild.placeholder = nameFromContent() || tr("planNameHint");
-    const name = title.lastChild.value.trim() || nameFromContent();
+    const defaultTitle = native
+      ? taskParts(body.lastChild.value).title
+      : nameFromContent();
+    const name = title.lastChild.value.trim() || defaultTitle;
+    title.lastChild.placeholder = defaultTitle || tr("planNameHint");
     duplicate.hidden =
       !name ||
       !plans().some(
@@ -718,17 +953,37 @@ function planEditor(existing = null, fromWriter = false) {
           (s.title === name || s.instruction === body.lastChild.value.trim()),
       );
     save.textContent = tr(
-      existing
-        ? "planSave"
-        : device.value && !ready
-          ? "planSaveOff"
-          : monitor
-            ? "planStartMonitor"
-            : "planStartDispatch",
+      native
+        ? "planNativeSend"
+        : existing
+          ? "planSave"
+          : device.value && !ready
+            ? "planSaveOff"
+            : monitor
+              ? "planStartMonitor"
+              : "planStartDispatch",
     );
-    save.disabled = !device.value || (!!existing?.enabled && !ready);
+    save.disabled =
+      !device.value ||
+      !valid ||
+      !body.lastChild.value.trim() ||
+      (!!existing?.enabled && !ready) ||
+      (native && (!ready || tooLong));
+    save.dataset.cadence =
+      valid && device.value
+        ? interval === 1440 || interval === 10080
+          ? cadence(interval) + " " + clock(anchor)
+          : cadence(interval)
+        : "";
+    checkFrequency(interval);
     if (!device.value) summary.textContent = tr("planPreviewPick");
     else if (!valid) summary.textContent = tr("planPreviewTime");
+    else if (native)
+      summary.textContent = tr("planNativePreview", {
+        name: model.agents[device.value],
+        time: planTime(previewStart),
+        repeat: cadence(interval).toLocaleLowerCase(),
+      });
     else if (!ready || (existing && !existing.enabled))
       summary.textContent = tr("planPreviewHold");
     else {
@@ -742,18 +997,12 @@ function planEditor(existing = null, fromWriter = false) {
       const next = unchanged
         ? existing.next_due
         : planForecast(anchor, interval, Date.now() - graceMs);
-      summary.textContent = planPreview(
-        device.value,
-        method.value,
-        next,
-        interval,
-      );
+      summary.textContent = planPreview(device.value, mode, next, interval);
     }
   };
   formNode.addEventListener("input", change);
   formNode.addEventListener("change", change);
   formNode.refreshPreview = change;
-  change();
   if (existing) {
     const selected = el("div", "", "cycle-fixed");
     selected.append(
@@ -762,21 +1011,29 @@ function planEditor(existing = null, fromWriter = false) {
       el("span", planMode(existing)),
     );
     formNode.append(selected);
-  } else formNode.append(two(target, mode));
+  }
   const timing = el("div", "", "cycle-timing");
   timing.append(frequency, dates, at);
+  const timingBlock = el("div", "", "cycle-when");
+  const timingTitle = el("b");
+  const zone = el("small", systemZone);
+  zone.title = tr("planLocalTime", { zone: systemZone });
+  const clockLabel = box(timingTitle, zone);
+  timingBlock.append(clockLabel, timing, specific, custom);
+  const footer = el("div", "", "cycle-footer");
+  footer.append(mismatch, save);
+  formNode.append(timingBlock, body);
+  if (!existing) formNode.append(choice);
   formNode.append(
     note,
-    body,
-    timing,
-    specific,
-    custom,
     previewLine,
     duplicate,
     hint,
     connect,
+    lengthWarning,
+    preview,
     details,
-    save,
+    footer,
   );
   if (fromWriter) {
     const alt = btn(
@@ -791,8 +1048,9 @@ function planEditor(existing = null, fromWriter = false) {
       },
       "link cycle-alt",
     );
-    details.append(alt);
+    choice.append(alt);
   }
+  change();
   formNode.addEventListener(
     "invalid",
     (event) => {
@@ -811,14 +1069,53 @@ function planEditor(existing = null, fromWriter = false) {
       anchor > 4102444800000
     )
       return error(tr("planPreviewTime"));
+    const instruction = body.lastChild.value.trim();
+    if (!device.value || !instruction) return error(tr("planTaskHint"));
+    if (
+      !Number.isInteger(interval_minutes) ||
+      interval_minutes < 10 ||
+      interval_minutes > 525600
+    )
+      return error(tr("planTimeError"));
+    const mode = method();
+    if (mode === "native") {
+      if (!canPlan() || !planReady(device.value, mode)) {
+        change();
+        return error(planHint(device.value, mode) || tr("planNativeAuth"));
+      }
+      if (
+        !Number.isInteger(interval_minutes) ||
+        interval_minutes < 10 ||
+        interval_minutes > 525600
+      )
+        return error(tr("planPreviewTime"));
+      if (previewStart !== planForecast(anchor, interval_minutes)) {
+        change();
+        return error(tr("planNativeShifted"));
+      }
+      const parts = request(previewStart, interval_minutes);
+      if (parts.detail.length > 4000) return error(tr("scheduleLong"));
+      const result = await send(
+        { op: "assign", agent: device.value, draft: id, ...parts },
+        false,
+        null,
+        true,
+      );
+      if (!result?.ok || !canPlan()) return;
+      if (content.firstChild === formNode && dlg.open) dlg.close();
+      if (fromWriter) resetWriter();
+      const task = fileTask("local-" + id);
+      if (task) openThread(task);
+      else if (page === "write") renderWriter();
+      error(tr("planNativePending"));
+      return;
+    }
     if (grace_minutes > interval_minutes) {
       details.open = true;
       grace.lastChild.focus();
       return error(tr("planTimeError"));
     }
-    const instruction = body.lastChild.value.trim();
-    if (!device.value || !instruction) return error(tr("planTaskHint"));
-    if (existing?.enabled && !planReady(device.value, method.value))
+    if (existing?.enabled && !planReady(device.value, mode))
       return error(tr("planNoConnect"));
     const data = {
       title: title.lastChild.value.trim() || nameFromContent(),
@@ -834,8 +1131,8 @@ function planEditor(existing = null, fromWriter = false) {
           op: "create_schedule",
           id,
           agent: device.value,
-          mode: method.value,
-          enabled: planReady(device.value, method.value),
+          mode,
+          enabled: planReady(device.value, mode),
           ...data,
         };
     const result = await send(b);
@@ -846,7 +1143,14 @@ function planEditor(existing = null, fromWriter = false) {
     error(tr("planSaved"));
   };
   modal(tr(existing ? "planEdit" : "planNew"), formNode);
-  body.lastChild.focus({ preventScroll: true });
+  if (!matchMedia("(max-height: 700px)").matches) {
+    const initial = !device.value
+      ? device
+      : body.lastChild.value
+        ? select
+        : body.lastChild;
+    initial.focus({ preventScroll: true });
+  }
 }
 function selectPlan(id) {
   const { filter, agent } = planView;
@@ -1071,6 +1375,7 @@ function renderSchedules() {
   renderFileSummary();
   const q = query(),
     selected = !q && plans().find((s) => s.id === planView.id);
+  $("pageFind").hidden = !!selected;
   if (selected) return planDetails(selected);
 
   const ids = [...new Set(plans().map((s) => s.agent))];

@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>MiceCrew · 一個人，也能開團。</title>
+<style>
+  :root { --paper: #f2f2ef; --ink: #151517; --off: #c3fa52; --on: #d6d8da; --focus: #125aed }
+  @media (prefers-color-scheme: dark) {
+    :root { --paper: #18191a; --ink: #f8f8f4; --on: #a8adb4; --focus: #a9d1ff }
+  }
+  body {
+    margin: 0; display: grid; place-items: center; min-height: 100svh;
+    background: var(--paper); color: var(--ink);
+    font-family: "Helvetica Neue", Arial, "PingFang TC", sans-serif;
+  }
+  main { width: min(100%, 960px); container-type: inline-size }
+  .intro {
+    position: relative; isolation: isolate; overflow: hidden;
+    display: grid; place-items: center; height: clamp(246px, 42cqw, 400px);
+  }
+  .brand {
+    position: absolute; top: 7%; margin: 0; font-size: clamp(20px, 4cqw, 34px);
+    letter-spacing: -.06em; line-height: 1; font-weight: 800;
+  }
+  .type { position: relative; display: grid; justify-items: center; gap: clamp(16px, 3cqw, 25px) }
+  .lockup {
+    display: flex; align-items: center; gap: .19em;
+    font-size: clamp(42px, 15cqw, 140px); font-weight: 800;
+    letter-spacing: -.087em; line-height: .89;
+  }
+  .lockup > span { transform: translateY(-.065em) }
+  button {
+    appearance: none; box-sizing: border-box; position: relative; display: block;
+    padding: 0; margin: 0; border: 0; font: inherit; letter-spacing: normal;
+    background: var(--off); color: #152008; width: 1.68em; height: .875em;
+    min-height: 44px; border-radius: 1em; transition: background .23s;
+    cursor: pointer; touch-action: manipulation;
+  }
+  button:focus-visible { outline: 3px solid var(--focus); outline-offset: 5px }
+  button::before {
+    content: ""; position: absolute; left: 5%; width: 42%; aspect-ratio: 1; top: 50%;
+    background: #171915; border-radius: 50%; transform: translate(0, -50%);
+    transition: transform .38s cubic-bezier(.22, .9, .22, 1.2);
+  }
+  button b {
+    position: absolute; font-size: .32em; letter-spacing: -.05em; line-height: 1;
+    font-weight: 800; width: 48%; text-align: center; right: 5%; top: 50%;
+    transform: translateY(-50%);
+  }
+  button[aria-checked="true"] { background: var(--on) }
+  button[aria-checked="true"]::before { transform: translate(114%, -50%) }
+  button[aria-checked="true"] b { right: auto; left: 5% }
+  .tag {
+    margin: 0; font-size: clamp(13px, 2.35cqw, 21px);
+    font-weight: 500; letter-spacing: .025em; line-height: 1.45;
+  }
+  .cursors { position: absolute; inset: 0; pointer-events: none }
+  .cursors span {
+    position: absolute; left: var(--x); top: var(--y); background: var(--color); color: #171717;
+    border-radius: .36em 1.1em 1.1em 1.1em; padding: .29em .69em;
+    font-size: clamp(11px, 2cqw, 18px); line-height: 1.15; font-weight: 650;
+    letter-spacing: -.018em; transform: translate(-50%, -50%) rotate(var(--turn));
+    transition: transform .42s cubic-bezier(.2,.78,.2,1.14), opacity .3s, left .4s, top .4s;
+    transition-delay: calc(var(--i) * 38ms);
+  }
+  .cursors span::before {
+    content: ""; position: absolute; top: -1.2em; left: -1.22em; width: 1.45em; height: 1.65em;
+    background: var(--color); clip-path: polygon(0 0, 100% 53%, 59% 61%, 34% 100%);
+    filter: saturate(1.28);
+  }
+  .intro[data-solo="true"] .cursors span {
+    opacity: 0; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(.25);
+    transition-delay: 0ms;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    button, button::before, .cursors span { transition: none }
+  }
+</style>
+<main>
+  <!-- The four cursors illustrate the product. This switch never changes machine or task state. -->
+  <div class="intro" data-solo="false">
+    <h1 class="brand" lang="en">MiceCrew</h1>
+    <div class="cursors" aria-hidden="true">
+      <span style="--i:0;--x:19%;--y:22%;--turn:-15deg;--color:#f99af2">Muse</span>
+      <span style="--i:1;--x:81%;--y:22%;--turn:12deg;--color:#84ceff">Grok</span>
+      <span style="--i:2;--x:max(15%,46px);--y:79%;--turn:10deg;--color:#ff9972">Claude</span>
+      <span style="--i:3;--x:81%;--y:81%;--turn:-14deg;--color:#7de3c1">Dot</span>
+    </div>
+    <div class="type">
+      <div class="lockup">
+        <span lang="en">solo</span>
+        <button type="button" role="switch" aria-label="單人模式" aria-checked="false">
+          <b lang="en">OFF</b>
+        </button>
+      </div>
+      <p class="tag" aria-live="polite">一個人，也能開團。</p>
+    </div>
+  </div>
+</main>
+<script>
+  const intro = document.querySelector(".intro");
+  const toggle = intro.querySelector("button");
+  const tag = intro.querySelector(".tag");
+  const language = new URLSearchParams(location.search).get("lang") || navigator.language;
+  const locale = /^es/i.test(language) ? "es" : /^zh/i.test(language)
+    ? (/hant|tw|hk|mo/i.test(language) ? "zh-Hant" : "zh-Hans") : "en";
+  const [together, alone, label] = {
+    "zh-Hant": ["一個人，也能開團。", "今天單排。", "單人模式"],
+    "zh-Hans": ["一个人，也能组队。", "今天单排。", "单人模式"],
+    en: ["One person. A whole team.", "Flying solo today.", "Solo mode"],
+    es: ["Tú. Todo un equipo.", "Hoy vas por libre.", "Modo individual"],
+  }[locale];
+  document.documentElement.lang = locale;
+  document.title = "MiceCrew · " + together;
+  toggle.setAttribute("aria-label", label);
+
+  function setSolo(solo) {
+    intro.dataset.solo = String(solo);
+    toggle.setAttribute("aria-checked", String(solo));
+    toggle.querySelector("b").textContent = solo ? "ON" : "OFF";
+    tag.textContent = solo ? alone : together;
+  }
+
+  setSolo(false);
+  toggle.addEventListener("click", () => setSolo(intro.dataset.solo !== "true"));
+</script>
+</html>
