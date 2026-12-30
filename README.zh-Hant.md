@@ -6,6 +6,8 @@
 </p>
 
 <p align="center">
+  <strong><a href="https://micecrew.com/zh-tw/">官網</a></strong> ·
+  <a href="https://micecrew.com/zh-tw/#board">互動示範</a> ·
   <strong><a href="#部署說明">部署說明</a></strong> ·
   <a href="#快速開始">先在本機試用</a> ·
   <a href="#連接第一台助理">配對助理</a>

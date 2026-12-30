@@ -6,6 +6,8 @@
 </p>
 
 <p align="center">
+  <strong><a href="https://micecrew.com/">Website</a></strong> ·
+  <a href="https://micecrew.com/#board">Interactive demo</a> ·
   <strong><a href="#deployment">Deployment</a></strong> ·
   <a href="#quick-start">Try it locally</a> ·
   <a href="#connect-an-assistant">Pair an assistant</a>

@@ -6,6 +6,8 @@
 </p>
 
 <p align="center">
+  <strong><a href="https://micecrew.com/">官网</a></strong> ·
+  <a href="https://micecrew.com/#board">互动演示</a> ·
   <strong><a href="#部署说明">部署说明</a></strong> ·
   <a href="#快速开始">先在本地试用</a> ·
   <a href="#连接第一个助手">配对助手</a>
