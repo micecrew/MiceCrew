@@ -132,6 +132,11 @@ const shapes = {
   close: "M6 6l12 12M6 18 18 6",
   local: "M4 5h16v12H4zM2 20h20",
   cloud: "M7 18a5 5 0 1 1 0-10 6 6 0 0 1 11 2 4 4 0 1 1 0 8z",
+  link: "M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7L12 5M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19",
+  idCard: "M5 4h14a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3ZM10 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM5 16q3-4 6 0M14 10h5m-5 4h3",
+  book: "M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14",
+  shield: "M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM8.5 11.5l2.5 2.5 4.5-5",
+  clock: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 7v5l3 2",
   empty: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0",
   // MiceCrew avatars use original expressions in place of provider logos.
   muse: "M8 12v1m8-1v1",
@@ -426,6 +431,7 @@ function clear() {
   document.querySelector(".state").removeAttribute("title");
   model = null;
   registry.clear();
+  reconnectingDefaults.clear();
   document.querySelector(".side-machines").hidden = true;
   $("groupChoice").hidden = true;
   $("addMachine").hidden = true;
@@ -565,6 +571,7 @@ async function send(body, local = false, batch = null, inline = false) {
   busy = true;
   const personal = local || model.local;
   const dialogBody = content.firstChild;
+  const enrolling = dialogBody?.classList.contains("pair-enroll");
   dlg.setAttribute("aria-busy", "true");
   const generation = fileSession;
   try {
@@ -595,13 +602,6 @@ async function send(body, local = false, batch = null, inline = false) {
       archiveView = body.archived;
       $("query").value = "";
     }
-    if (
-      page === "machines" &&
-      (body.op === "createMachine" || body.op === "revoke" ||
-        (body.op === "saveMachine" && !authorized(result.agent)) ||
-        (["setArchive", "archiveMachine"].includes(body.op) && !body.archived))
-    )
-      otherMachinesOpen = true;
     // Clear only a successfully submitted routine, never drafts for other accounts.
     if (["grok", "unhook"].includes(body.op)) {
       for (const form of dialogBody?.querySelectorAll(".hook-form") || []) {
@@ -613,7 +613,7 @@ async function send(body, local = false, batch = null, inline = false) {
     }
     // A pairing action advances the open settings panel in place.
     if (
-      !["track", "arm", "closePairing", "approve", "grok", "unhook"].includes(body.op) &&
+      !enrolling && !["track", "arm", "closePairing", "approve", "grok", "unhook"].includes(body.op) &&
       content.firstChild === dialogBody
     )
       dlg.close();
@@ -633,6 +633,7 @@ async function send(body, local = false, batch = null, inline = false) {
         leaveThread();
     }
     await refresh(true);
+    if (enrolling) return result;
     if (body.op === "saveMachine" && page === "machines" && result.agent) {
       const row = Array.from($("list").querySelectorAll(".machine-line")).find(
         (x) => x.dataset.machine === result.agent,
@@ -646,7 +647,6 @@ async function send(body, local = false, batch = null, inline = false) {
       role: tr("roleSaved"),
       saveMachine: tr("machineSaved"),
       setArchive: tr("archiveSaved"),
-      createMachine: tr("registered"),
       renameMachine: tr("renameSent"),
       archiveMachine: tr("archiveSaved"),
       reply: inline ? "" : tr("replySent"),
@@ -663,7 +663,7 @@ async function send(body, local = false, batch = null, inline = false) {
     else {
       // The inline composer reconciles any unconfirmed replies after refresh.
       if (!(inline && body.op === "reply")) error(e.message);
-      if (body.op === "track" || e.code === 400 || e.code === 409)
+      if (enrolling || body.op === "track" || e.code === 400 || e.code === 409)
         await refresh(true);
       else if (inline && body.draft && !personal && body.op === "assign") {
         // A lost POST response doesn't indicate whether the assistant got a task.
@@ -1077,10 +1077,9 @@ function setContact(link, a, state) {
   if (seen && authorized(a)) {
     link.classList.add("split");
     const age = relative(seen);
-    link.replaceChildren(
-      tr("paired"),
-      el("span", tr("lastContact", { time: age })),
-    );
+    const contact = el("span", tr("lastContact", { time: age }));
+    contact.title = tr("lastContact", { time: time(seen) });
+    link.replaceChildren(tr("paired"), contact);
   } else link.textContent = state;
 }
 function recentTask(t) {
@@ -1886,7 +1885,7 @@ function renderEmpty(q, isHistory, inbox, events) {
       icon("computers"),
       el("h3", tr("grantEmpty")),
       el("p", tr("grantStart")),
-      btn(tr("connectOne"), () => setup(), "primary"),
+      btn(tr("newMachine"), addComputer, "primary"),
     );
   } else if (
     !q &&

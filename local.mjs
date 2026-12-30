@@ -8,6 +8,8 @@ import { randomBytes, createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import {
   mkdir,
+  readFile,
+  writeFile,
   mkdtemp,
   open,
   rename,
@@ -248,6 +250,52 @@ async function cloudflared(action, target) {
     return jwt;
   }
 }
+// Muse can ask for a public client ID. All Muse accounts on this workspace
+// can share it. Never send owner headers to /register.
+async function museClientId(origin, directory, request) {
+  const redirectUri = "https://agent.meta.ai/api/hatch/oauth/callback";
+  const file = join(directory, "muse-client.json");
+  const valid = (id) => typeof id === "string" && /^[\w.-]{1,6000}$/.test(id);
+  try {
+    const saved = JSON.parse(await readFile(file, "utf8"));
+    if (saved?.origin === origin && saved.redirectUri === redirectUri && valid(saved.clientId))
+      return saved.clientId;
+  } catch (error) {
+    if (error.code !== "ENOENT" && !(error instanceof SyntaxError)) throw error;
+  }
+  const response = await request(origin + "/register", {
+    method: "POST",
+    redirect: "error",
+    credentials: "omit",
+    headers: { "Content-Type": "application/json" },
+    signal: AbortSignal.timeout(10000),
+    body: JSON.stringify({
+      redirect_uris: [redirectUri],
+      token_endpoint_auth_method: "none",
+    }),
+  });
+  check(response.status === 201);
+  const registration = await response.json();
+  const clientId = registration.client_id;
+  check(
+    valid(clientId) &&
+      registration.token_endpoint_auth_method === "none" &&
+      registration.client_secret === undefined &&
+      Array.isArray(registration.redirect_uris) &&
+      registration.redirect_uris.length === 1 &&
+      registration.redirect_uris[0] === redirectUri,
+  );
+  const temp = file + "." + random();
+  try {
+    await writeFile(temp, JSON.stringify({ origin, redirectUri, clientId }), {
+      flag: "wx", mode: 0o600,
+    });
+    await rename(temp, file);
+  } finally {
+    await unlink(temp).catch(() => {});
+  }
+  return clientId;
+}
 export async function launch({
   directory = folder,
   origin = "",
@@ -274,7 +322,8 @@ export async function launch({
     access = "",
     base = "",
     needsLogin = false,
-    reauth = null;
+    reauth = null,
+    museClient = null;
   async function serve(r, url) {
     if (
       r.headers.host !== new URL(base).host ||
@@ -327,6 +376,16 @@ export async function launch({
       return json({ session });
     }
     if (r.headers["x-hub"] !== session) return failure();
+    if (name === "/muse-client") {
+      if (r.method !== "POST" || !origin || !access || needsLogin) return failure();
+      try {
+        museClient ??= museClientId(origin, path, request);
+        return json({ origin, clientId: await museClient });
+      } catch {
+        museClient = null;
+        return json({ error: "無法取得 Muse 用戶端編號。" }, 503);
+      }
+    }
     if (name === "/login" && origin && r.method === "POST") {
       try {
         if (!reauth) reauth = getToken("login", target);

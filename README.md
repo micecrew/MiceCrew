@@ -90,7 +90,7 @@ Each workspace has **one owner** and can pair multiple assistant accounts. The l
 ## Connect an assistant
 
 1. Start with [text-only deployment](docs/SELF_HOST.md#preview-the-deployment). Protect `/admin` with Cloudflare Access for your exact email. Add R2 later if you need files.
-2. Sign in, open **Computers** and choose **Pair** next to the [first account](docs/PAIRING.md). Compare the codes on both screens before approving.
+2. Sign in and open **Computers → Add computer**. Choose a platform, give the computer a name and select **Add and pair**. Follow the [pairing guide](docs/PAIRING.md) and compare the two codes before approving.
 3. Send a task asking for `MICE-OK`. Ask the assistant to check its inbox and verify the reply on the board before enabling notifications or schedules.
 
 MiceCrew routes tasks to existing assistants. Each assistant runs in its own app and has to pick up queued work. The included profiles target ChatGPT Dot, Claude Duet, Grok Bot and Meta Muse. Compatibility depends on the account, remote MCP support and OAuth callbacks.

@@ -9,7 +9,7 @@ const pages = {
       "Keep this page open. It continues automatically after confirmation.",
     open: "Allow pairing in MiceCrew first",
     closed:
-      "Choose this computer in MiceCrew and allow pairing for 10 minutes. Then return here.",
+      "In MiceCrew, choose Add computer, select the platform and click Add and pair. For a saved computer, choose Resume pairing and allow pairing for 10 minutes. Then return here.",
     retry: "Pairing allowed, try again",
     pending:
       "If a code is already visible, use that original window. A paired computer does not need to connect again.",
@@ -25,7 +25,7 @@ const pages = {
       "請回到 MiceCrew 工作台，確認兩邊的配對碼相同才按確認。配對碼五分鐘後過期，請勿交給任何人。",
     keepOpen: "請保留此頁，確認後會自動繼續。",
     open: "請先在 MiceCrew 開放配對",
-    closed: "在 MiceCrew 選擇這台電腦，按「開放配對 10 分鐘」，再回到此頁。",
+    closed: "在 MiceCrew 按「新增電腦」，選平台、取名，再按「新增並配對」。若已建立電腦，請按「繼續配對」並「開放配對 10 分鐘」，再回到此頁。",
     retry: "已開放，重試連線",
     pending:
       "若已有配對碼，請使用原本顯示配對碼的視窗。已授權的電腦無須重複連線。",
@@ -42,7 +42,7 @@ const pages = {
     keepOpen: "请保持此页面打开，确认后会自动继续。",
     open: "请先在 MiceCrew 允许配对",
     closed:
-      "在 MiceCrew 中选择这台电脑，点击“允许配对 10 分钟”，然后返回此页。",
+      "在 MiceCrew 中点击“添加电脑”，选择平台、填写名称，再点击“添加并配对”。如果电脑已创建，点击“继续配对”并“开放配对 10 分钟”，再返回此页。",
     retry: "已允许，重试连接",
     pending:
       "如果已有配对码，请使用原来显示配对码的窗口。已授权的电脑无需重复连接。",
@@ -60,7 +60,7 @@ const pages = {
       "Deja abierta esta página. Continuará automáticamente al confirmar.",
     open: "Permite primero la vinculación en MiceCrew",
     closed:
-      "Selecciona este equipo en MiceCrew y permite la vinculación durante 10 minutos. Después vuelve aquí.",
+      "En MiceCrew, pulsa Añadir equipo, elige la plataforma y selecciona Añadir y vincular. Si el equipo ya existe, pulsa Continuar vinculación y permite la vinculación durante 10 minutos. Después vuelve aquí.",
     retry: "Ya la he permitido, reintentar",
     pending:
       "Si ya hay un código, usa la ventana donde apareció. Un equipo vinculado no necesita volver a conectarse.",

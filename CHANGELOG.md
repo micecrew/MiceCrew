@@ -2,6 +2,10 @@
 
 ## 0.20.5 · Unreleased
 
+- Choose **Add computer** to name, register and pair a computer in one window. Resume unfinished setup or reconnect expired accounts from the same list.
+- Copy the MCP URL and, for Muse, the client ID from the [pairing guide](docs/PAIRING.md). Manage each account’s access, sync and notifications separately.
+- Update the Worker as well as the local board to allow three minutes for the assistant to finish sign-in after the redirect. The pairing window remains ten minutes and the code comparison remains five minutes. No database migration is needed.
+
 - Open **⋯ → Language** in the sidebar to switch between all four languages. Arrow keys move focus and Escape closes one menu at a time.
 - Start with the first supported language in the system or browser preferences. A saved choice takes priority. The Mac app, browser workspace and pairing pages use consistent Chinese script and region rules.
 - Refresh Simplified Chinese labels, the opening animation and schedule reports. Generated assistant instructions stay in English.

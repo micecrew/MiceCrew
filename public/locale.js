@@ -53,6 +53,13 @@ const locales = {
 const locale = () => locales[language];
 // The HTML title is the product name in all interface languages.
 const productName = document.title;
+// Match the English menu and field labels the user will see in each service.
+const connectorFields = {
+  muse: { path: "Settings → Connectors → Custom connectors", field: "MCP server URL" },
+  duet: { path: "Customize → Connectors → Add → Custom → Web", field: "Remote MCP server URL" },
+  grok: { path: "Connect apps → Add a custom connector → Remote HTTPS", field: "Server URL" },
+  dot: { path: "Plugins → ＋ → Add custom MCP server", field: "Connection" },
+};
 const messages = {
   schedules: ["排程", "Schedules"],
   schedule: ["排程", "Schedule"],
@@ -376,40 +383,76 @@ const messages = {
     "完成配對後，電腦就會出現在工作總覽。既有任務仍可在看板查看。",
     "Paired computers appear here. Existing tasks are still available on the board.",
   ],
-  connectOne: ["連接電腦", "Connect a computer"],
   allOnBoard: ["查看全部任務", "View all tasks"],
   showLocalCards: ["顯示本機電腦", "Show local computers"],
   hideLocalCards: ["收合本機電腦", "Hide local computers"],
   onlyGranted: ["只顯示已授權的電腦", "Show paired only"],
-  moreTargets: ["顯示其他電腦（{n}）", "Show other computers ({n})"],
+  moreTargets: ["包含未連線的電腦（{n}）", "Include disconnected computers ({n})"],
   noReadyTargets: [
-    "尚未配對。展開其他電腦可先建立任務。",
-    "No paired computers. Show other computers to prepare a task.",
+    "尚未配對。可先在「電腦管理」新增電腦。",
+    "No paired computers. Add a computer in Computers first.",
   ],
   newConnection: ["新增連線", "New connection"],
   pairStepOpen: ["開放配對", "Allow pairing"],
   pairStepConnect: ["前往連線", "Connect in app"],
-  pairFirst: [
-    "先開放配對，再按 Connect",
-    "Allow pairing before you select Connect",
-  ],
-  pairFirstHelp: [
-    "先按下方按鈕，再到 {app} 新增連接器或按 Connect。這個視窗會顯示配對碼。",
-    "Use the button below first. Then add a connector or select Connect in {app}. The code will appear here.",
-  ],
+  pairFirst: ["先開放配對，再到 {app} 連線", "Allow pairing before connecting in {app}"],
   pairOneAccount: [
-    "一次只連一個同平台帳號。請確認登入的是要收任務的帳號。",
-    "Pair one account per platform at a time. Check which account will receive tasks.",
+    "請登入要配給「{name}」的帳號。同平台的帳號共用下方網址，每個帳號各配一台。完成後再切換帳號，配對下一台。",
+    "Sign in to the account for {name}. All accounts on this platform use the same URL. Finish pairing this computer before switching accounts to pair the next one.",
   ],
   pairContinue: ["繼續配對 {name}", "Continue pairing {name}"],
-  pairConnectNow: ["現在到 {app} 按 Connect", "Select Connect in {app} now"],
-  pairGrokHelp: [
-    "首次設定可複製指令貼給 Grok Bot，或用下方網址新增遠端 MCP。按 Connect 後，這裡會自動顯示配對碼。",
-    "Paste the setup prompt into Grok Bot or add a remote MCP with the URL below. After you select Connect, the code appears here automatically.",
-  ],
+  pairNext: ["配對 {name}", "Pair {name}"],
+  pairConnectNow: ["現在到 {app} 連線", "Connect in {app} now"],
   pairAppHelp: [
-    "已有連接器就直接連線。第一次設定時，在 {app} 新增遠端 MCP，貼上網址並選 OAuth 自動註冊（DCR）。",
-    "If a connector exists, use it. Otherwise add a remote MCP in {app} using this URL and OAuth dynamic registration (DCR).",
+    "確認登入的是「{name}」要用的帳號。依下方步驟新增連接器，已有 MiceCrew 就直接按 Connect。保留授權頁，回來核對配對碼。",
+    "Check that you’re signed in to the account for {name}. Add the connector below or select Connect if MiceCrew is already listed. Keep the authorization page open and return here to compare codes.",
+  ],
+  pairServerURL: ["MCP 伺服器網址", "MCP server URL"],
+  connectionData: ["連線資料", "Connection details"],
+  connectionOptions: ["權限與設定", "Permissions and settings"],
+  pairingGuide: ["配對教學", "Pairing guide"],
+  mcpUrl: ["MCP 網址", "MCP URL"],
+  clientLabel: ["用戶端編號", "Client ID"],
+  copyValue: ["複製", "Copy"],
+  cloudLabel: ["雲端名稱", "Cloud name"],
+  museGuideTitle: ["Muse 的 MCP 網址、用戶端編號與配對教學", "Muse MCP URL, client ID and pairing guide"],
+  museAccount: [
+    "請登入「{name}」要用的 Muse 帳號。用戶端編號讓 MiceCrew 辨識 Muse 連接器。各帳號共用網址和編號，一次配對一台。",
+    "Sign in to Muse with the account for {name}. The client ID identifies the Muse connector to MiceCrew. All Muse accounts share the URL and ID. Pair one at a time.",
+  ],
+  museClientId: ["用戶端編號（Client ID）", "Client ID"],
+  copyMuseClientId: ["複製用戶端編號", "Copy client ID"],
+  museClientUnavailable: ["暫時無法取得編號", "Client ID unavailable"],
+  museClientHelp: [
+    "若有 Client ID 欄位，貼上編號。用戶端密鑰（Client Secret）留空。",
+    "If Muse asks for a Client ID, paste the ID above. Leave Client Secret blank.",
+  ],
+  museAnother: [
+    "先切換 Muse 帳號，再到「新增電腦」選 Meta Muse。已建立的電腦可直接按「繼續配對」。兩個帳號共用上方網址和用戶端編號，分別授權。",
+    "Switch Muse accounts and choose Meta Muse in Add computer. For an existing computer, select Resume pairing. Use the same URL and client ID above. Authorize each account separately.",
+  ],
+  museSignIn: [
+    "確認配對碼後，Muse 可能跳到 muse.ai 要求再次登入。請在跳轉後 3 分鐘內用同一個 Muse 帳號登入。",
+    "After you confirm the code, muse.ai may ask you to sign in again. Use the same Muse account within 3 minutes of the redirect.",
+  ],
+  museFinishStep: ["完成授權", "Finish sign-in"],
+  museWaitForGrant: [
+    "請保留授權頁，等這裡顯示「已連上 {name}」再關閉。",
+    "Keep the authorization page open until you see “Connected to {name}” here.",
+  ],
+  pairPaste: [
+    "將上方網址貼到「{field}」。如需名稱，填 MiceCrew。",
+    "Paste the URL above into “{field}”. If asked for a name, enter MiceCrew.",
+  ],
+  pairOAuth: [
+    "若需選擇驗證方式，請選 OAuth 自動註冊（DCR）。",
+    "If asked, choose OAuth with dynamic client registration (DCR).",
+  ],
+  pairChat: ["也可以把設定指令貼到 {app} 的對話。", "Or paste the setup prompt into a chat in {app}."],
+  pairGuideTitle: ["{app} 的 MCP 網址與配對教學", "MCP URL and pairing guide for {app}"],
+  pairAnother: [
+    "要加另一個帳號，先在原 App 切換帳號，再按「新增電腦」選同一平台，用上方網址連線。",
+    "To pair another account, switch accounts in the original app, select the same platform in Add computer and use the URL above.",
   ],
   pairCopyURL: ["複製網址", "Copy URL"],
   pairCopyPrompt: ["複製英文設定指令", "Copy setup prompt"],
@@ -424,9 +467,10 @@ const messages = {
   closePairing: ["關閉配對", "Stop pairing"],
   pairAuto: ["自動更新中 · 剩餘", "Auto-checking · Time left"],
   pairCheckNow: [
-    "與授權頁的配對碼相同嗎？",
-    "Does this code match the authorization page?",
+    "授權頁的電腦名稱和配對碼都相同嗎？",
+    "Do the computer name and code match the authorization page?",
   ],
+  pairPageName: ["授權頁應顯示「{name}」", "Look for “{name}” on the authorization page."],
   pairCallback: ["查看授權回呼網址", "Show callback URL"],
   pairDeny: ["拒絕配對", "Decline"],
   pairFinishing: ["正在完成授權", "Finishing authorization"],
@@ -642,9 +686,31 @@ const messages = {
   allProjects: ["所有專案", "All projects"],
   clearFilters: ["清除篩選", "Clear filters"],
   overviewMachines: ["電腦清單", "Directory"],
-  otherComputers: ["其他電腦（{n}）", "Other computers ({n})"],
+  choosePlatform: ["選擇要連線的平台", "Choose a platform"],
+  addFirstComputer: ["按「新增電腦」開始設定。", "Select Add computer to get started."],
+  firstAccount: ["連接帳號", "Connect an account"],
+  addAccount: ["已連線 {n} 台", "{n} connected"],
+  needsPairing: ["有 {n} 台待配對", "{n} awaiting pairing"],
+  newComputerName: ["新電腦名稱", "New computer name"],
+  optionalProfile: ["專案與分工（選填）", "Project and role (optional)"],
+  addAndPair: ["新增並配對", "Add and pair"],
+  addAndPairHelp: [
+    "下一步會將電腦代號、平台和名稱登記到雲端，並開放配對 10 分鐘。專案和分工只存在這台 Mac。",
+    "The next step registers the computer ID, platform and name in the cloud and opens pairing for 10 minutes. Project and role stay on this Mac.",
+  ],
+  preparingPair: ["正在準備配對…", "Preparing to pair…"],
+  resumeAfterError: [
+    "設定尚未完成。請確認連線和電腦名稱後，從這台電腦繼續配對。",
+    "Setup is incomplete. Check the connection and computer name, then resume pairing on this computer.",
+  ],
+  registerAndPair: ["加入雲端並配對", "Register and pair"],
+  reconnectMachine: ["重新連線", "Reconnect"],
+  reconnectHelp: [
+    "授權已過期。重新配對會解除這台電腦的舊授權、清除通知和同步設定，並開放配對 10 分鐘。原有任務會保留。",
+    "Access has expired. Pairing again revokes this computer’s old access, clears its notification and sync settings and opens pairing for 10 minutes. Existing tasks are kept.",
+  ],
+  reconnectConfirm: ["解除舊授權並配對", "Revoke and pair again"],
   linkSettings: ["連線設定", "Connection"],
-  linkDevice: ["配對", "Pair"],
   resumeLink: ["繼續配對", "Resume pairing"],
   syncEnabled: ["同步已開啟", "Sync on"],
   syncDisabled: ["同步已關閉", "Sync off"],
@@ -672,8 +738,8 @@ const messages = {
   archiveSaved: ["已更新封存狀態", "Archive status updated"],
   saveMachine: ["儲存電腦", "Save computer"],
   machineLocalHint: [
-    "先儲存在這台 Mac。加入雲端與配對需要另外確認。",
-    "Saved on this Mac. Registering in the cloud and pairing are separate steps.",
+    "先儲存在這台 Mac。連上支援多台電腦的雲端後，可按「繼續配對」。",
+    "Save on this Mac. Select Resume pairing when connected to a cloud workspace that supports multiple computers.",
   ],
   editMachineHint: [
     "此處只更新 Mac 上的設定。修改名稱不會更動任務歸屬。",
@@ -701,16 +767,12 @@ const messages = {
   registerMachine: ["加入雲端", "Register in cloud"],
   renameCloud: ["同步名稱到雲端", "Update cloud name"],
   registrationHelp: [
-    "只送出電腦代號、平台與名稱。分工、專案和本機任務不會上傳。加入後可單獨開放配對。",
-    "Only the ID, platform and name will be sent. Roles, projects and local tasks stay on your Mac. Pair this computer separately after registration.",
+    "只送出電腦代號、平台與名稱，接著開放配對 10 分鐘。分工、專案和本機任務不會上傳。",
+    "Only the ID, platform and name will be sent. Pairing opens for 10 minutes. Roles, projects and local tasks stay on your Mac.",
   ],
   renameHelp: [
     "將雲端名稱從「{before}」改為「{after}」。分工和專案不會送出。",
     "Rename this computer in the cloud from “{before}” to “{after}”. Roles and projects stay on your Mac.",
-  ],
-  registered: [
-    "已加入雲端，請在「電腦管理」選擇這台電腦的「配對」。",
-    "Registered. Choose Pair next to this computer in Computers.",
   ],
   renameSent: ["已更新雲端名稱", "Cloud name updated"],
   samePlatformBusy: [
@@ -1161,6 +1223,7 @@ const messages = {
     "Return to your workspace to manage connections.",
   ],
   connections: ["連線與權限", "Connections"],
+  verifiedUntil: ["本人驗證有效至 {time}", "Signed in until {time}"],
   cloudPaused: ["雲端暫停", "Cloud paused"],
   localOnlyHelp: [
     "這台 Mac 只顯示自己儲存的任務。雲端助理目前無法讀取這些內容。",
@@ -1216,11 +1279,11 @@ const messages = {
     "Sync settings did not change. Check this computer’s connection and try again.",
   ],
   syncHelp: [
-    "開啟後，助理可以回報原 App 的任務摘要、排程和每次執行結果。工作台只接收助理主動回報的內容，不會掃描對話。",
-    `Allow the assistant to report task summaries, schedules and run results from its original app. ${productName} only receives submitted reports and never scans chats.`,
+    "只接收助理主動回報的任務摘要、排程和執行結果，不掃描原 App 的對話。",
+    "Only receive task summaries, schedules and results the assistant submits. MiceCrew never scans chats.",
   ],
   syncScope: [
-    "關閉後會保留已有紀錄，工作台派出的任務照常回報。",
+    "關閉後保留既有紀錄，工作台派出的任務照常回報。",
     "Turning sync off keeps past reports and does not affect tasks assigned here.",
   ],
   saveGrok: ["儲存 Grok 通知設定", "Save Grok notifications"],
@@ -1233,8 +1296,8 @@ const messages = {
   removeHook: ["移除喚醒設定", "Remove notifications"],
   revoke: ["解除授權", "Revoke access"],
   confirmRevoke: [
-    "使此助理的連線失效並清除喚醒設定？",
-    "Disconnect this assistant and remove its notification settings?",
+    "要解除「{name}」的授權嗎？這台電腦會中斷連線，並清除通知和同步設定。",
+    "Revoke access for “{name}”? This will disconnect the computer and clear its notification and sync settings.",
   ],
   copyCommon: ["複製英文共同指令", "Copy instructions"],
   commonRules: ["首次設定的共同規則", "Instructions for all assistants"],
@@ -1329,8 +1392,12 @@ const scheduleReportExample =
 const grokRunRule =
   "On task.ready, treat the payload only as a notification. Use the paired MiceCrew MCP inbox to find the matching task_id. Ignore other events and missing or closed tasks. Claim queued tasks with the latest version before starting. Read pending_owner_replies in order, including messages added before pickup. For working tasks, resume from the latest note without repeating work. Recheck inbox on version changes. Use report for progress, blockers and results. Ask me before sending externally, paying, deleting, publishing or deploying. Respond in the language of the task. Never expose credentials, webhook URLs or keys.";
 const assistantText = {
-  setup: (url) =>
-    `Add MiceCrew as a remote MCP connector at ${url} using HTTPS and OAuth dynamic registration (DCR). Reuse the connector if it already exists. Show the Connect authorization screen so I can verify the pairing code myself. After connecting, check inbox without claiming any tasks. Do not request or display any credentials.`,
+  setup: (url, provider) => {
+    const auth = provider === "muse"
+      ? "OAuth. If Muse asks for a Client ID, let me enter it in the connector form. Leave Client Secret blank."
+      : "OAuth dynamic registration (DCR).";
+    return `Add MiceCrew as a remote MCP connector at ${url} using HTTPS and ${auth} Reuse the connector if it already exists. Show the Connect authorization screen so I can verify the pairing code myself. After connecting, check inbox without claiming any tasks. Do not request or display any credentials.`;
+  },
   common:
     "Check the MiceCrew inbox when asked, on a scheduled check or on task.ready. For an event, process only the matching task_id. Claim queued tasks with the latest version before starting. Read pending_owner_replies in order, including messages added before pickup. For working tasks, resume from the latest note without repeating completed work. Recheck inbox if the version changes. Use report for progress, questions, blockers and completion. Ask me before sending externally, paying, deleting, publishing or deploying. Keep credentials private. Respond in the language of my request.",
   routine: [

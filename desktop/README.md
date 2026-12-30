@@ -107,11 +107,15 @@ Bot 可在進度回報的最後一行提供明確狀態。下面是格式範例�
 ## 辨識已授權的電腦
 
 - 雲端工作總覽、側欄與新增任務預設只列出授權有效的電腦。綠點和「已授權」表示該台電腦已完成配對，最近聯絡時間可另外查看。即使平台相同，也會依電腦代號個別判斷。
-- 按 **⌘5** 找到要連線的電腦。如果已有其他電腦連線，可展開「其他電腦」或直接搜尋。點「配對」，再按「開放配對 10 分鐘」。接著再到原 App 按 Connect。若已先按 Connect，開放後可回授權頁按「已開放，重試連線」。
+- 按 **⌘5 → 新增電腦**，選平台、取名，再按「新增並配對」。工作台會開放配對 10 分鐘，並在同一個視窗顯示連線教學。接著到原 App 按 Connect。若已先按 Connect，開放後可回授權頁按「已開放，重試連線」。
 - 第一次連線可複製英文設定指令給助理，或複製 MCP 網址手動新增。設定會自動顯示配對碼。只核准本人發起且兩邊電腦名稱及配對碼一致的請求。核對時間為 5 分鐘。不符就按「拒絕配對」。
 - 保留授權網頁直到設定顯示「已連上」。中途關掉視窗，可在「電腦管理」直接點「繼續配對」或「核對配對碼」。已授權的 Grok 或 Dot 可在「連線設定」查看即時通知狀態。
-- 點側欄「已授權電腦」旁的「管理」或按 **⌘5** 可查看所有電腦。任務看板、等我處理、歷史紀錄、成果與搜尋會保留其他電腦的工作。在「編輯標題與說明」中，按「顯示其他電腦」可另選目標，附件仍限有效授權。
+- 點側欄「已授權電腦」旁的「管理」或按 **⌘5**，同一份清單會列出已連線、待配對及授權過期的電腦。按「重新連線」會先請你確認。解除舊授權後，這台電腦的通知和同步設定會清除，任務會保留。在「編輯標題與說明」中，按「包含未連線的電腦」可另選目標，附件仍限有效授權。
 - 本機模式預設收合電腦卡片，按總覽的「顯示本機電腦」即可展開。示範資料不顯示真實授權綠點。
+
+### 配對兩個 Muse 帳號
+
+在「新增電腦」選 Meta Muse。配對頁可分別複製 MCP 網址和用戶端編號。兩個帳號各用一台電腦，共用同一組網址和編號。確認配對碼後，muse.ai 可能要求再次登入。請在跳轉後 3 分鐘內用同一個帳號登入。等工作台顯示「已連上」再切換帳號，依照[配對指南](../docs/PAIRING.md)新增第二台或接續已建立的電腦。
 
 ### Grok 的即時通知
 
@@ -139,7 +143,7 @@ MCP 工具說明、複製給助理的指令與新產生的排程規則一律用�
 
 首次開啟或更新後，macOS 可能會要求存取「桌面」資料夾。工作台需要讀寫專案內的設定和本機資料庫。請只在確認提示來自你剛開啟的「MiceCrew」後決定是否允許。
 
-1. 按電腦清單旁的「管理」或 **⌘5** 開啟「電腦管理」，再按「新增電腦」。選擇平台並輸入名稱，例如「Dot 02」或「Grok Bot 市場研究」。每台名稱需不同，建好後可改名。平台固定，分工與專案可以稍後補上。
+1. 按 **⌘5 → 新增電腦**，選擇平台並輸入名稱，例如「Dot 02」或「Grok Bot 市場研究」。按「新增並配對」，跟著畫面操作到顯示「已連上」。每台名稱需不同，建好後可改名。平台固定，分工與專案可以稍後補上。
 2. 總覽有五台以上時預設用清單顯示，可在右上切回卡片。在專案欄填入相同名稱即可歸在同一組。當側欄有多台電腦且已填寫專案時，點左下角的「⋯」，可依平台或專案分組。總覽、等我處理、看板與歷史紀錄都能依平台及專案篩選。
 3. 按 **⌘N** 後選擇電腦。五台以上時可以直接搜尋名稱、平台、分工或專案。確認選取的名稱及連線狀態，再儲存或派工。要轉派本機任務，可點開任務，按右上方 **⋯** 再按「編輯任務與進度」，選擇其他電腦後儲存。
 4. 電腦管理列右側的鉛筆可編輯名稱、專案與分工。封存前需要先完成或轉派未結案任務，並關閉配對及解除授權。封存只隱藏電腦，已完成任務與歷程會保留。按「已封存」即可還原。
@@ -147,8 +151,8 @@ MCP 工具說明、複製給助理的指令與新產生的排程規則一律用�
 
 ### 加入雲端
 
-- 新電腦預設只在這台 Mac 管理。舊版雲端仍可使用原有四台。額外的電腦無法在舊版雲端派工，任務不會轉到同平台的其他電腦。
-- 伺服器支援多機後，在「電腦管理」找到該台電腦，點「加入雲端」。確認後僅登記代號、平台和名稱，再單獨開放配對。相同平台一次配對一台，核對兩側代碼後才確認。
+- 「新增並配對」只登記電腦代號、平台和名稱，專案與分工保留在 Mac。同平台一次配對一台。若配對還在進行，選到同一個平台會直接接續。
+- 在本機模式或舊版雲端新增的電腦只保存在這台 Mac。連上支援多機的雲端後，點該電腦的「繼續配對」，確認「加入雲端並配對」。本機任務不會一起傳送。
 - 編輯名稱預設只更動 Mac 的顯示名稱。要更改已登記的雲端名稱，請在該台電腦的「連線設定」選「同步名稱到雲端」。在線上封存已登記的電腦時，確認畫面會標明也將變更雲端狀態。離線操作只影響本機，重連後已登記的機器會以雲端封存狀態為準。
 
 ## 每天開始工作
@@ -208,11 +212,13 @@ Open **⋯ → Language** at the bottom of the sidebar or use **MiceCrew → Lan
 
 Until you choose a language, MiceCrew uses the first supported language in your Mac or browser preferences. Explicit Hans and Hant scripts take priority over the region. Chinese defaults to Simplified for China, Singapore and Malaysia and Traditional elsewhere. If no language matches, MiceCrew uses English. The Mac app saves your choice across launches. A browser remembers it for the same local address and port.
 
-Open **Computers** (⌘5) and choose **Add computer**. Choose a platform, give the computer a unique name, and optionally enter a project and role. You can add several computers on the same platform. Each has a permanent ID. Use the pencil to rename a computer, or the archive icon to hide it after finishing or reassigning open work and disconnecting it. Restore it from **Archived** to keep using the same ID and history.
+Open **Computers** (⌘5) and choose **Add computer**. Choose a platform, give the computer a unique name, and optionally enter a project and role. Select **Add and pair** to register the computer and open pairing for 10 minutes. Follow the instructions in the same window. For another account on the same platform, repeat these steps with a different name. Each computer has a permanent ID. Use the pencil to rename a computer, or the archive icon to hide it after finishing or reassigning open work and disconnecting it. Restore it from **Archived** to keep using the same ID and history.
 
-A green dot identifies a valid authorization for that exact computer. Last contact appears separately. The cloud overview, sidebar and task picker show paired computers by default. Select **Manage** beside **Paired computers** or press **⌘5**. With no paired computers, open **Computers** directly in the sidebar. Expand **Other computers** or search for a computer to see it. Select **Pair** and allow pairing here before choosing **Connect** in the other app. If you tried too early, open pairing and retry in the authorization window. Compare both codes and approve only your own matching request. Keep the browser open until this panel confirms the connection. The task board, inbox, history, search and files still include their work. In local mode, use **Show local computers** to expand the cards.
+A green dot identifies a valid authorization for that exact computer. Last contact appears separately. The cloud overview, sidebar and task picker show paired computers by default. Select **Manage** beside **Paired computers** or press **⌘5** to see paired, pending and expired computers together. Choose **Resume pairing** to continue setup or **Reconnect** to review an expired authorization. If the pairing window has closed, select **Allow pairing for 10 minutes** before choosing **Connect** in the other app. Compare both codes and approve only your own matching request. Keep the browser open until MiceCrew confirms the connection. In local mode, use **Show local computers** to expand the cards.
 
-From five visible computers onward, the overview opens in list view and the task picker includes search. Filter by platform or project, and check the selected computer before sending. New computers stay local until you explicitly choose **Register in cloud** in **Computers** on a compatible server. Pair one computer per platform at a time. Cloud registration never uploads projects, roles or local tasks. Select **Update cloud name** to publish a local alias.
+For **Muse**, open **Settings → Connectors → Custom connectors**. Copy the **MCP server URL** from MiceCrew. If Muse asks for a **Client ID**, select **Copy client ID** below the URL and paste it into the form. Leave **Client Secret** blank. After you confirm the pairing code, muse.ai may ask you to sign in again. Use the same account within 3 minutes of the redirect. Wait for MiceCrew to confirm the connection. To pair a second Muse account, use another computer with the same URL and client ID. Each account gets its own authorization.
+
+From five visible computers onward, the overview opens in list view and the task picker includes search. Filter by platform or project, and check the selected computer before sending. Computers created in local mode or on older servers stay on this Mac. On a compatible server, select **Resume pairing** and then **Register and pair** for an existing local computer. Pair one computer per platform at a time. Cloud registration only sends the ID, platform and name. Select **Update cloud name** to publish a local alias.
 
 - **Overview** (⌘1) shows each assistant’s role, connection and latest task. Click the role below the name to edit it or the assistant’s name to see their tasks. **No update in 24h** shows open tasks with the oldest updates first.
 - **Needs attention** (⌘2) brings replies and blockers together. Recording a local decision moves a task back to In progress. A local note stays on this Mac.

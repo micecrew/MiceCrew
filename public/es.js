@@ -211,28 +211,53 @@ const spanish = {
     grantEmpty: "Aún no hay equipos autorizados",
     grantStart:
       "Aquí aparecerán los equipos vinculados. Las tareas anteriores siguen en el tablero.",
-    connectOne: "Conectar un equipo",
     allOnBoard: "Ver todas las tareas",
     showLocalCards: "Mostrar equipos locales",
     hideLocalCards: "Ocultar equipos locales",
     onlyGranted: "Solo vinculados",
-    moreTargets: "Mostrar otros equipos ({n})",
-    noReadyTargets:
-      "No hay equipos vinculados. Muestra otros equipos para preparar una tarea.",
+    moreTargets: "Incluir equipos sin conexión ({n})",
+    noReadyTargets: "No hay equipos vinculados. Añade uno en Equipos.",
     newConnection: "Nueva conexión",
     pairStepOpen: "Permitir vinculación",
     pairStepConnect: "Conectar en la app",
-    pairFirst: "Permite la vinculación antes de pulsar Connect",
-    pairFirstHelp:
-      "Pulsa primero el botón de abajo. Después añade un conector o pulsa Connect en {app}. El código aparecerá aquí.",
+    pairFirst: "Permite la vinculación antes de conectar en {app}",
     pairOneAccount:
-      "Vincula una cuenta por plataforma a la vez. Comprueba qué cuenta recibirá las tareas.",
+      "Inicia sesión con la cuenta de {name}. Todas las cuentas de esta plataforma usan la misma URL. Termina de vincular este equipo antes de cambiar de cuenta.",
     pairContinue: "Continuar la vinculación de {name}",
-    pairConnectNow: "Pulsa Connect en {app} ahora",
-    pairGrokHelp:
-      "Pega las instrucciones en Grok Bot o añade un MCP remoto con la URL de abajo. Al pulsar Connect aparecerá el código aquí.",
+    pairNext: "Vincular {name}",
+    pairConnectNow: "Conecta ahora en {app}",
     pairAppHelp:
-      "Si ya tienes un conector, úsalo. Si no, añade un MCP remoto en {app} con esta URL y el registro dinámico de OAuth (DCR).",
+      "Comprueba que has iniciado sesión con la cuenta de {name}. Añade el conector o pulsa Connect si ya aparece MiceCrew. Deja abierta la página de autorización y vuelve aquí para comparar los códigos.",
+    pairServerURL: "URL del servidor MCP",
+    connectionData: "Datos de conexión",
+    connectionOptions: "Permisos y ajustes",
+    pairingGuide: "Guía de vinculación",
+    mcpUrl: "URL de MCP",
+    clientLabel: "ID de cliente",
+    copyValue: "Copiar",
+    cloudLabel: "Nombre en la nube",
+    museGuideTitle: "URL de MCP, ID de cliente y guía para vincular Muse",
+    museAccount:
+      "Inicia sesión en Muse con la cuenta de {name}. El ID de cliente identifica el conector de Muse ante MiceCrew. Todas las cuentas de Muse usan la misma URL y el mismo ID. Vincúlalas de una en una.",
+    museClientId: "ID de cliente (Client ID)",
+    copyMuseClientId: "Copiar ID de cliente",
+    museClientUnavailable: "ID de cliente no disponible",
+    museClientHelp:
+      "Si Muse pide un Client ID, pega el ID de arriba. Deja Client Secret en blanco.",
+    museAnother:
+      "Cambia de cuenta en Muse y elige Meta Muse en Añadir equipo. Si el equipo ya existe, pulsa Continuar vinculación. Usa la misma URL y el mismo ID de cliente. Autoriza cada cuenta por separado.",
+    museSignIn:
+      "Tras confirmar el código, es posible que muse.ai te pida iniciar sesión de nuevo. Usa la misma cuenta de Muse en los 3 minutos siguientes a la redirección.",
+    museFinishStep: "Finalizar acceso",
+    museWaitForGrant:
+      "Mantén abierta la página de autorización hasta que veas «Conexión con {name} establecida» aquí.",
+    pairPaste: "Pega la URL de arriba en «{field}». Si te pide un nombre, escribe MiceCrew.",
+    pairOAuth:
+      "Si te pide un método de autenticación, elige OAuth con registro dinámico de clientes (DCR).",
+    pairChat: "También puedes pegar las instrucciones de configuración en un chat de {app}.",
+    pairGuideTitle: "URL de MCP y guía de vinculación de {app}",
+    pairAnother:
+      "Para vincular otra cuenta, cambia de cuenta en la app original, elige la misma plataforma en Añadir equipo y usa la URL de arriba.",
     pairCopyURL: "Copiar URL",
     pairCopyPrompt: "Copiar instrucciones de configuración",
     pairGrokOverview:
@@ -241,7 +266,9 @@ const spanish = {
       "¿Ya pulsaste Connect? Si la página de autorización te pidió que permitieras la vinculación, vuelve allí e inténtalo de nuevo.",
     closePairing: "Detener vinculación",
     pairAuto: "Comprobando · Tiempo restante",
-    pairCheckNow: "¿Coincide este código con el de la página de autorización?",
+    pairCheckNow:
+      "¿Coinciden el nombre del equipo y el código con los de la página de autorización?",
+    pairPageName: "Busca «{name}» en la página de autorización.",
     pairCallback: "Ver URL de retorno",
     pairDeny: "Rechazar",
     pairFinishing: "Finalizando la autorización",
@@ -382,9 +409,25 @@ const spanish = {
     allProjects: "Todos los proyectos",
     clearFilters: "Quitar filtros",
     overviewMachines: "Directorio",
-    otherComputers: "Otros equipos ({n})",
+    choosePlatform: "Elige una plataforma",
+    addFirstComputer: "Pulsa Añadir equipo para empezar.",
+    firstAccount: "Conectar una cuenta",
+    addAccount: "Equipos vinculados · {n}",
+    needsPairing: "Por vincular · {n}",
+    newComputerName: "Nombre del nuevo equipo",
+    optionalProfile: "Proyecto y función (opcional)",
+    addAndPair: "Añadir y vincular",
+    addAndPairHelp:
+      "Se registrarán el ID, la plataforma y el nombre del equipo en la nube y se permitirá la vinculación durante 10 minutos. El proyecto y la función se guardan solo en este dispositivo.",
+    preparingPair: "Preparando la vinculación…",
+    resumeAfterError:
+      "Configuración incompleta. Comprueba la conexión y el nombre del equipo antes de continuar con la vinculación.",
+    registerAndPair: "Registrar y vincular",
+    reconnectMachine: "Volver a conectar",
+    reconnectHelp:
+      "La autorización ha caducado. Al volver a vincular este equipo se revocará el acceso anterior, se borrarán los ajustes de avisos y sincronización y se permitirá la vinculación durante 10 minutos. Se conservarán las tareas.",
+    reconnectConfirm: "Revocar y volver a vincular",
     linkSettings: "Conexión",
-    linkDevice: "Vincular",
     resumeLink: "Continuar vinculación",
     syncEnabled: "Sincronización activa",
     syncDisabled: "Sincronización inactiva",
@@ -403,7 +446,7 @@ const spanish = {
     archiveSaved: "Estado del equipo actualizado",
     saveMachine: "Guardar equipo",
     machineLocalHint:
-      "Guardado en este equipo. El registro en la nube y la vinculación se hacen por separado.",
+      "Se guardará en este dispositivo. Pulsa Continuar vinculación cuando te conectes a un espacio en la nube compatible con varios equipos.",
     editMachineHint:
       "Los cambios se aplican en este equipo. Al cambiarle el nombre conserva sus tareas.",
     machineSaved: "Equipo guardado",
@@ -421,11 +464,9 @@ const spanish = {
     registerMachine: "Registrar en la nube",
     renameCloud: "Actualizar nombre en la nube",
     registrationHelp:
-      "Solo se enviarán el ID, la plataforma y el nombre. Las funciones, proyectos y tareas locales se quedan en tu equipo. Vincula el equipo después de registrarlo.",
+      "Solo se enviarán el ID, la plataforma y el nombre. La vinculación se abrirá durante 10 minutos. Las funciones, proyectos y tareas locales se quedan en este dispositivo.",
     renameHelp:
       "Cambiar el nombre en la nube de «{before}» a «{after}». Las funciones y proyectos se quedan en tu equipo.",
-    registered:
-      "Equipo registrado. En Equipos, pulsa Vincular junto al equipo.",
     renameSent: "Nombre actualizado en la nube",
     samePlatformBusy:
       "Hay una vinculación abierta para {name} en esta plataforma. Termínala o ciérrala primero.",
@@ -734,6 +775,7 @@ const spanish = {
     exitForSetup:
       "Vuelve a tu espacio de trabajo para gestionar las conexiones.",
     connections: "Conexiones",
+    verifiedUntil: "Sesión válida hasta {time}",
     cloudPaused: "Nube en pausa",
     localOnlyHelp:
       "Solo se muestran las tareas guardadas en este equipo. Los asistentes en la nube no pueden leerlas.",
@@ -763,7 +805,7 @@ const spanish = {
     syncNotSaved:
       "Los ajustes no han cambiado. Revisa la conexión del equipo e inténtalo de nuevo.",
     syncHelp:
-      "Permite que el asistente envíe resúmenes de tareas, rutinas y resultados de su aplicación. MiceCrew solo recibe los informes enviados y no examina las conversaciones.",
+      "El asistente puede enviar resúmenes de tareas, rutinas y resultados. MiceCrew solo recibe lo que envía el asistente. Las conversaciones siguen en la app original.",
     syncScope:
       "Al desactivar la sincronización se conservan los informes anteriores y las tareas asignadas aquí siguen igual.",
     saveGrok: "Guardar avisos de Grok",
@@ -774,7 +816,7 @@ const spanish = {
     removeHook: "Eliminar avisos",
     revoke: "Revocar acceso",
     confirmRevoke:
-      "¿Desconectar este asistente y eliminar sus ajustes de avisos?",
+      "¿Revocar el acceso de «{name}»? Se desconectará el equipo y se borrarán sus ajustes de avisos y sincronización.",
     copyCommon: "Copiar instrucciones",
     commonRules: "Instrucciones para todos los asistentes",
     instructions:

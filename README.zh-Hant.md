@@ -90,7 +90,7 @@ node local.mjs
 ## 連接第一台助理
 
 1. 先從[純文字派工](docs/SELF_HOST.md#preview-the-deployment)開始。用 Cloudflare Access 保護 `/admin`，只允許你本人的完整 Email。之後要用附件再加開 R2。
-2. 登入後開啟「電腦管理」，在目標電腦旁按「配對」，照[配對指南](docs/PAIRING.md)核對兩邊的配對碼。
+2. 登入後開啟「電腦管理 → 新增電腦」，選平台、取名，再按「新增並配對」。依照[配對指南](docs/PAIRING.md)核對兩邊的配對碼再確認。
 3. 派一筆只需回覆 `MICE-OK` 的測試任務，請助理主動查收。在看板確認回報後，再設定自動通知或定時收件。
 
 助理在原本的 App 執行工作，派工入列後仍須由對方取件。內建的連線設定涵蓋 ChatGPT Dot、Claude Duet、Grok Bot 和 Meta Muse。實際能否連線取決於帳號權限、遠端 MCP 支援和 OAuth 回呼設定。

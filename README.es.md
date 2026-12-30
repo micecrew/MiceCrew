@@ -90,7 +90,7 @@ Cada espacio de trabajo tiene **un propietario** y admite varias cuentas de asis
 ## Conectar un asistente
 
 1. Empieza con [un despliegue solo de texto](docs/SELF_HOST.md#preview-the-deployment). Protege la ruta `/admin` con Cloudflare Access y permite el acceso únicamente a tu dirección de correo. Puedes añadir R2 más adelante.
-2. Inicia sesión, abre **Equipos** y pulsa **Vincular** junto a la [primera cuenta](docs/PAIRING.md). Compara los códigos en ambas pantallas antes de aceptar.
+2. Inicia sesión y abre **Equipos → Añadir equipo**. Elige la plataforma, escribe un nombre y pulsa **Añadir y vincular**. Sigue la [guía de vinculación](docs/PAIRING.md) y compara los códigos de ambas pantallas antes de aceptar.
 3. Envía una tarea que solo requiera responder `MICE-OK`. Pide al asistente que consulte su bandeja. Comprueba que la respuesta aparece en el tablero antes de configurar avisos o rutinas.
 
 Cada asistente trabaja en su propia aplicación y debe aceptar las tareas en cola. Hay perfiles para ChatGPT Dot, Claude Duet, Grok Bot y Meta Muse. La compatibilidad depende de la cuenta, el soporte de MCP remoto y las URL de retorno de OAuth.

@@ -31,6 +31,8 @@ export function provider(url) {
 }
 const jwks = new Map();
 const scope = "tasks";
+// A provider can ask for a browser sign-in after the pairing code is approved.
+const authorizationCodeMinutes = 3;
 export function configured(env) {
   return (
     /^https:\/\/[a-z0-9][a-z0-9.-]+[a-z0-9]$/.test(env.ORIGIN || "") &&
@@ -266,7 +268,7 @@ export async function confirmPair(env, req) {
     .bind(
       q.client,
       hash(code),
-      Date.now() + 60000,
+      Date.now() + authorizationCodeMinutes * 60_000,
       row.agent,
       hash(ticket),
       row.approval,

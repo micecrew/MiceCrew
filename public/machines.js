@@ -10,8 +10,8 @@ let platformFilter = "",
   archiveView = false,
   layoutChoice = "";
 let registry = new Map();
+const reconnectingDefaults = new Set();
 let showLocalMachines = false;
-let otherMachinesOpen = false;
 let grouping =
   localStorage.getItem("micecrew.groupBy") === "project"
     ? "project"
@@ -105,10 +105,24 @@ function clearGroup() {
 function resetMachines() {
   clearGroup();
   archiveView = false;
-  otherMachinesOpen = false;
+}
+// The original four rows also exist on an empty workspace. Reuse only an
+// untouched built-in ID. A renamed profile, a draft or any past work keeps
+// the computer in the directory even when the authorization is gone.
+function unusedDefault(m) {
+  const a = m.agent;
+  return !preview && !model.local && model.multiMachine &&
+    a === m.provider && !reconnectingDefaults.has(a) && !m.archived &&
+    m.version === 1 && m.cloudVersion <= 1 &&
+    m.name === providerNames[a] && (!m.remote || m.cloudName === m.name) &&
+    !m.project && !model.roles[a] &&
+    !model.connections.includes(a) && !model.expired.includes(a) && !model.tracking.includes(a) &&
+    ![model.armed, model.requests, model.authorizing, model.seen, model.hooks,
+      model.tasks, model.schedules].some((rows) => rows?.some((x) => x.agent === a)) &&
+    !model.history?.some((event) => event.agent === a || event.who === a);
 }
 function indexMachines() {
-  registry = new Map(model.machines.map((m) => [m.agent, m]));
+  registry = new Map(model.machines.filter((m) => !unusedDefault(m)).map((m) => [m.agent, m]));
   if (
     person &&
     (!registry.has(person) || (page === "home" && !onOverview(person)))
@@ -405,36 +419,18 @@ function managerList(q) {
         ),
       );
     else if (!archiveView && !preview)
-      none.append(btn(tr("newMachine"), () => editMachine(), "primary"));
+      none.append(el("p", tr("addFirstComputer")));
     list.append(none);
     return;
   }
   const cloud = !preview && !model.local && !archiveView;
-  const primary = [];
-  const others = [];
-  for (const m of visible) {
-    const a = m.agent;
-    const show = !cloud || authorized(a) || pairingStage(a).until;
-    (show ? primary : others).push(m);
-  }
-  for (const m of primary) list.append(machineRow(m, cloud));
-  if (!others.length) return;
-  const group = el("div", "", "other-computers");
-  if (primary.some((m) => authorized(m.agent)) && !q && !platformFilter && !projectFilter) {
-    group.id = "otherComputers";
-    group.hidden = !otherMachinesOpen;
-    const toggle = btn(tr("otherComputers", { n: others.length }), () => {
-      group.hidden = !group.hidden;
-      otherMachinesOpen = !group.hidden;
-      toggle.setAttribute("aria-expanded", String(otherMachinesOpen));
-    }, "other-toggle");
-    toggle.append(icon("down"));
-    toggle.setAttribute("aria-controls", group.id);
-    toggle.setAttribute("aria-expanded", String(otherMachinesOpen));
-    list.append(toggle);
-  }
-  for (const m of others) group.append(machineRow(m, cloud));
-  list.append(group);
+  for (const m of visible) list.append(machineRow(m, cloud));
+}
+function connectionAction(m) {
+  if (model.expired.includes(m.agent)) return "reconnectMachine";
+  if (authorized(m.agent) || (!m.remote && !model.multiMachine)) return "linkSettings";
+  if (pairingStage(m.agent).step === "review") return "compareCode";
+  return "resumeLink";
 }
 function machineRow(m, cloud) {
   const a = m.agent;
@@ -491,18 +487,8 @@ function machineRow(m, cloud) {
     );
   row.append(main, total, state);
   if (cloud) {
-    const register = !m.remote && model.multiMachine;
-    let action = "linkSettings";
-    if (register) action = "registerMachine";
-    else if (m.remote && !authorized(a) && !model.expired.includes(a)) {
-      const step = pairingStage(a).step;
-      if (step === "review") action = "compareCode";
-      else action = step === "ready" ? "linkDevice" : "resumeLink";
-    }
-    const link = btn(tr(action), () => {
-      if (register) registerDialog(m, true);
-      else setup(a);
-    }, "device-link");
+    const action = connectionAction(m);
+    const link = btn(tr(action), () => setup(a), "device-link");
     link.setAttribute("aria-label", name + " · " + tr(action));
     link.setAttribute("aria-haspopup", "dialog");
     row.append(link);
@@ -510,8 +496,54 @@ function machineRow(m, cloud) {
   row.append(actions);
   return row;
 }
+function pairingInProgress(provider) {
+  return availableMachines().find((m) => m.provider === provider && pairingStage(m.agent).until);
+}
+function unfinishedFor(provider) {
+  return availableMachines().filter((m) => m.provider === provider && !authorized(m.agent));
+}
+function addComputer() {
+  if (busy || preview || !model) return;
+  if (page !== "machines") go("machines");
+  if (model.local || !model.multiMachine) return editMachine();
+  const start = el("section", "", "add-computer");
+  const options = el("div", "", "platform-options");
+  for (const [provider, label] of Object.entries(providerNames)) {
+    const pick = btn("", () => {
+      const pending = pairingInProgress(provider);
+      if (pending) return setup(pending.agent);
+      editMachine(null, provider);
+    }, "platform-option");
+    pick.dataset.provider = provider;
+    const text = el("span");
+    text.append(el("b", label));
+    const unfinished = unfinishedFor(provider);
+    const count = availableMachines().filter((m) => m.provider === provider && authorized(m.agent)).length;
+    const pending = pairingInProgress(provider);
+    text.append(el("small", pending ? tr("pairContinue", { name: model.agents[pending.agent] })
+      : unfinished.length ? tr("needsPairing", { n: unfinished.length })
+      : count ? tr("addAccount", { n: count }) : tr("firstAccount")));
+    pick.append(avatar(provider), text, icon("arrow"));
+    options.append(pick);
+  }
+  start.append(el("h3", tr("choosePlatform")), options);
+  modal(tr("newMachine"), start);
+  options.querySelector("button")?.focus();
+}
+function resumeComputers(list) {
+  const resume = el("div", "", "resume-machines");
+  for (const m of list) {
+    const action = btn("", () => setup(m.agent), "resume-machine");
+    action.dataset.machine = m.agent;
+    action.append(computerLabel(m.agent, "b"), el("span", tr(connectionAction(m))), icon("arrow"));
+    resume.append(action);
+  }
+  return resume;
+}
 function nextName(provider) {
-  const names = new Set(machines().map((m) => m.name.toLowerCase()));
+  if (model.machines.some((m) => m.agent === provider && m.remote && unusedDefault(m)))
+    return providerNames[provider];
+  const names = new Set(model.machines.map((m) => m.name.toLowerCase()));
   const short = { dot: "Dot", grok: "Grok Bot", muse: "Muse", duet: "Duet" };
   let n = 2,
     name;
@@ -520,7 +552,7 @@ function nextName(provider) {
   } while (names.has(name.toLowerCase()));
   return name;
 }
-function editMachine(m = null) {
+function editMachine(m = null, pairingProvider = "") {
   if (!model || preview || busy) return;
   const editing = !!m;
   const f = el("form", "", "computer-form");
@@ -528,9 +560,10 @@ function editMachine(m = null) {
   for (const [id, label] of Object.entries(providerNames))
     provider.lastChild.add(new Option(label, id));
   const menu = provider.lastChild;
-  menu.value = m?.provider || platformFilter || "dot";
-  menu.disabled = editing;
-  const name = field(tr("macMachineName"), "name", "text", 40);
+  menu.value = m?.provider || pairingProvider || platformFilter || "dot";
+  menu.disabled = editing || !!pairingProvider;
+  const unfinished = pairingProvider ? unfinishedFor(pairingProvider) : [];
+  const name = field(tr(unfinished.length ? "newComputerName" : "macMachineName"), "name", "text", 40);
   name.lastChild.value = m?.name || nextName(menu.value);
   const project = field(tr("groupName"), "project", "text", 40, false);
   project.lastChild.value = m?.project || projectFilter;
@@ -556,14 +589,20 @@ function editMachine(m = null) {
   };
   menu.onchange = update;
   update();
-  f.append(
-    title,
-    name,
-    project,
-    suggestions,
-    job,
-    el("small", tr(editing ? "editMachineHint" : "machineLocalHint")),
-  );
+  if (pairingProvider) {
+    f.classList.add("pair-enroll");
+    title.className = "pair-identity";
+    title.replaceChildren(avatar(pairingProvider), el("strong", providerNames[pairingProvider]));
+    const optional = el("details", "", "profile-extras");
+    optional.open = !!project.lastChild.value;
+    optional.append(el("summary", tr("optionalProfile")), project, suggestions, job);
+    f.append(title);
+    if (unfinished.length) f.append(resumeComputers(unfinished));
+    f.append(name, optional, el("small", tr("addAndPairHelp"), "enroll-help"));
+  } else {
+    f.append(title, name, project, suggestions, job,
+      el("small", tr(editing ? "editMachineHint" : "machineLocalHint")));
+  }
   if (editing) {
     const details = el("details", "", "machine-id");
     details.append(el("summary", tr("machineId")), el("code", m.agent));
@@ -572,28 +611,115 @@ function editMachine(m = null) {
     f.append(details);
   }
   const actions = box(
-    btn(tr("cancel"), () => dlg.close()),
-    el("button", tr(editing ? "saveChanges" : "saveMachine"), "primary"),
+    pairingProvider ? btn(tr("back"), addComputer) : btn(tr("cancel"), () => dlg.close()),
+    el("button", tr(pairingProvider ? "addAndPair" : editing ? "saveChanges" : "saveMachine"), "primary"),
   );
   actions.classList.add("actions");
   f.append(actions);
   f.onsubmit = (e) => {
     e.preventDefault();
     if (!name.lastChild.value.trim()) return error(tr("addMissing"));
-    send(
-      {
-        op: "saveMachine",
-        ...(editing ? { agent: m.agent, version: m.version } : {}),
-        provider: menu.value,
-        name: name.lastChild.value.trim(),
-        project: project.lastChild.value.trim(),
-        job: job.lastChild.value.trim(),
-      },
-      true,
-    );
+    const profile = {
+      op: "saveMachine",
+      ...(editing ? { agent: m.agent, version: m.version } : {}),
+      provider: menu.value,
+      name: name.lastChild.value.trim(),
+      project: project.lastChild.value.trim(),
+      job: job.lastChild.value.trim(),
+    };
+    if (pairingProvider) enroll(f, { profile });
+    else send(profile, true);
   };
   modal(tr(editing ? "editMachine" : "newMachine"), f);
   name.lastChild.select();
+}
+
+// Every step reconciles the owner's snapshot before advancing. Never continue
+// in a dismissed dialog, on a different workspace, or on a similarly named ID.
+async function enroll(panel, { profile, existing, renew = false }) {
+  const session = fileSession, origin = model?.origin;
+  if (!origin) return error(tr("noAddress"));
+  const active = () => dlg.open && content.firstChild === panel && session === fileSession &&
+    model?.origin === origin && !model.local && !preview;
+  if (busy || !active() || panel.hasAttribute("aria-busy")) return;
+  const provider = profile?.provider || existing.provider;
+  const current = pairingInProgress(provider);
+  if (current) return setup(current.agent);
+  let id = existing?.agent;
+  const action = panel.querySelector(".primary");
+  const caption = action.textContent;
+  panel.setAttribute("aria-busy", "true");
+  action.disabled = true;
+  action.textContent = tr("preparingPair");
+  try {
+    // Revalidate a possible default and any expired grant just before writing.
+    await refresh(true);
+    if (!active()) return;
+    if (reconnecting) return error(tr("reconnecting"));
+    const pending = pairingInProgress(provider);
+    if (pending) return setup(pending.agent);
+    let reuse;
+    if (profile) {
+      reuse = model.machines.find((m) => m.agent === provider && m.remote && unusedDefault(m));
+      const result = await send(reuse
+        ? { ...profile, agent: reuse.agent, version: reuse.version }
+        : profile, true);
+      if (!active() || !result?.agent) return;
+      id = result.agent;
+    }
+    const m = machineById(id);
+    if (reconnecting || !m || m.archived || m.provider !== provider ||
+        m.name !== (profile?.name ?? existing.name)) {
+      return enrollmentNotice(id);
+    }
+    if (model.connections.includes(id) && !renew) return setup(id);
+    let operation;
+    if (renew) {
+      if (!model.expired.includes(id)) return setup(id);
+      // Revocation clears the last-contact marker. Keep this ID visible
+      // between the two requests even if it still has its original name.
+      if (id === provider) reconnectingDefaults.add(id);
+      operation = { op: "revoke", agent: id };
+    } else if (!m.remote) {
+      operation = { op: "createMachine", agent: id, provider, name: m.name };
+    } else if (reuse && m.name !== m.cloudName) {
+      operation = { op: "renameMachine", agent: id, version: reuse.cloudVersion, name: m.name };
+    }
+    if (operation) {
+      const ok = await send(operation);
+      if (!active()) return;
+      if (!ok) return enrollmentNotice(id, $("warning").textContent);
+    }
+    const latest = machineById(id);
+    if (reconnecting || !cloudTarget(id) || latest.provider !== provider || latest.name !== m.name)
+      return enrollmentNotice(id);
+    // The arm call opens a window only. The usual matching-code approval
+    // and the connector's token exchange still have to complete.
+    setup(id);
+    if (pairingStage(id).step === "ready" && !pairingInProgress(provider) &&
+        !model.connections.includes(id)) await send({ op: "arm", agent: id });
+  } finally {
+    panel.removeAttribute("aria-busy");
+    action.disabled = false;
+    action.textContent = caption;
+  }
+}
+function enrollmentNotice(id, message = "") {
+  const current = machineById(id);
+  const panel = el("section", "", "add-computer");
+  panel.append(el("p", tr("resumeAfterError")));
+  if (message) panel.append(el("small", message));
+  if (current && !current.archived)
+    panel.append(btn(tr("resumeLink"), () => setup(id), "primary"));
+  else panel.append(btn(tr("back"), () => dlg.close()));
+  modal(tr("newMachine"), panel);
+}
+function reconnectDialog(m) {
+  const panel = el("section", "", "pair-enroll add-computer");
+  panel.append(who(m.agent), el("p", tr("reconnectHelp")),
+    box(btn(tr("cancel"), () => dlg.close()),
+      btn(tr("reconnectConfirm"), () => enroll(panel, { existing: m, renew: true }), "primary")));
+  modal(tr("reconnectMachine"), panel);
 }
 function archiveDialog(m) {
   if (preview || busy) return;
@@ -646,13 +772,13 @@ function archiveDialog(m) {
     ),
   );
 }
-function registerDialog(m, fromDirectory = false) {
+function registerDialog(m) {
   if (preview || !model.multiMachine || m.archived) return;
   const rename = m.remote;
   const { agent, name, provider } = m;
-  const label = tr(rename ? "renameCloud" : "registerMachine");
-  modal(
-    label,
+  const label = tr(rename ? "renameCloud" : "registerAndPair");
+  const panel = el("section", "", rename ? "add-computer" : "pair-enroll add-computer");
+  panel.append(
     who(agent),
     el("p", providerNames[provider] + " · " + agent, "example"),
     el(
@@ -662,21 +788,18 @@ function registerDialog(m, fromDirectory = false) {
         : tr("registrationHelp"),
     ),
     box(
-      fromDirectory
-        ? btn(tr("cancel"), () => dlg.close())
-        : btn(tr("back"), () => setup(agent)),
+      rename ? btn(tr("back"), () => setup(agent)) : btn(tr("cancel"), () => dlg.close()),
       btn(
         label,
         () =>
-          send(
-            rename
-              ? { op: "renameMachine", agent, name, version: m.cloudVersion }
-              : { op: "createMachine", agent, name, provider },
-          ),
+          rename
+            ? send({ op: "renameMachine", agent, name, version: m.cloudVersion })
+            : enroll(panel, { existing: m }),
         "primary",
       ),
     ),
   );
+  modal(label, panel);
 }
 $("addMachine").prepend(icon("plus"));
-$("addMachine").onclick = () => editMachine();
+$("addMachine").onclick = addComputer;

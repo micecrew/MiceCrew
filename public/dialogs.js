@@ -628,6 +628,9 @@ function setup(which) {
     go("machines");
     return;
   }
+  const machine = machineById(which);
+  if (!machine.remote && model.multiMachine) return registerDialog(machine);
+  if (model.expired.includes(which)) return reconnectDialog(machine);
   connectionSettings(which);
 }
 
@@ -643,18 +646,19 @@ function pairingStage(a) {
   if (open) return { step: "connect", until: open.armed };
   return { step: "ready" };
 }
-function pairingCopy(label, value) {
+function pairingCopy(label, value, source, compact = false) {
+  const caption = tr(compact ? "copyValue" : label);
   const action = btn(
-    tr(label),
+    caption,
     async () => {
       try {
         await navigator.clipboard.writeText(value);
         action.replaceChildren(icon("check"), tr("pathCopied"));
-        setTimeout(() => action.replaceChildren(icon("copy"), tr(label)), 1700);
+        setTimeout(() => action.replaceChildren(icon("copy"), caption), 1700);
       } catch {
         // Some WebKit configurations require copying from selected text.
-        let text = action.parentElement?.nextElementSibling;
-        if (!text?.matches(".pair-manual-copy")) {
+        let text = source || action.parentElement?.nextElementSibling;
+        if (!source && !text?.matches(".pair-manual-copy")) {
           text = el("textarea", "", "pair-manual-copy");
           text.readOnly = true;
           text.setAttribute("aria-label", tr(label));
@@ -667,8 +671,108 @@ function pairingCopy(label, value) {
     },
     "pair-copy",
   );
+  if (compact) {
+    action.title = tr(label);
+    action.setAttribute("aria-label", tr(label));
+  }
   action.prepend(icon("copy"));
   return action;
+}
+function connectionValue(label) {
+  const value = el("input");
+  value.readOnly = true;
+  value.autocomplete = "off";
+  value.spellcheck = false;
+  value.setAttribute("aria-label", tr(label));
+  value.onclick = () => value.select();
+  return value;
+}
+function museClientField(compact = false) {
+  const origin = model.origin;
+  const row = el("div", "", "pair-client");
+  const heading = el("div", "", "pair-address-heading");
+  const label = el("b", tr(compact ? "clientLabel" : "museClientId"));
+  if (compact) label.prepend(icon("idCard"));
+  const value = connectionValue("museClientId");
+  row.append(heading, value);
+  async function load() {
+    heading.replaceChildren(label, el("small", tr("loading")));
+    value.hidden = true;
+    try {
+      const result = await api({}, "muse-client");
+      if (!row.isConnected || !dlg.open || model?.origin !== origin) return;
+      if (result.origin !== origin || !result.clientId) throw Error();
+      value.value = result.clientId;
+      value.hidden = false;
+      heading.replaceChildren(label, pairingCopy("copyMuseClientId", value.value, value, compact));
+    } catch {
+      heading.replaceChildren(
+        label,
+        el("small", tr("museClientUnavailable")),
+        btn(tr("retry"), load, "pair-copy"),
+      );
+    }
+  }
+  load();
+  return row;
+}
+// Only the open pairing window selects a machine. All accounts use the same
+// public endpoint, including machines whose IDs are unrelated to the provider.
+function pairingGuide(provider, { connecting = false, paired = false, expanded = false } = {}) {
+  if (!model.origin) return el("p", tr("noAddress"));
+  const url = model.origin + "/mcp";
+  const address = el("section", "", "pair-address");
+  const heading = el("div", "", "pair-address-heading");
+  if (paired) {
+    const value = connectionValue("pairServerURL");
+    value.value = url;
+    const label = el("b", tr("mcpUrl"));
+    label.prepend(icon("link"));
+    const row = el("div", "", "pair-url");
+    heading.append(label, pairingCopy("pairCopyURL", url, value, true));
+    row.append(heading, value);
+    address.append(row);
+  } else {
+    heading.append(el("b", tr("pairServerURL")), pairingCopy("pairCopyURL", url));
+    address.append(heading, el("code", url));
+  }
+  const muse = provider === "muse";
+  if (muse) address.append(museClientField(paired));
+  const guide = el("div", "", "pair-guide");
+  const { path, field } = connectorFields[provider];
+  guide.append(el("b", path), el("p", tr("pairPaste", { field })));
+  if (muse) {
+    guide.append(el("p", tr("museClientHelp")), el("p", tr("museSignIn"), "muse-sign-in"));
+  } else guide.append(el("small", tr("pairOAuth")));
+  address.append(guide);
+  if (paired) {
+    const help = el("section", "", "pair-help");
+    const title = el("div", "", "settings-heading");
+    const toggle = btn(tr("pairingGuide"), () => reveal(guide.hidden), "guide-toggle");
+    toggle.prepend(icon("book"));
+    toggle.append(icon("down"));
+    toggle.title = muse ? tr("museGuideTitle") : tr("pairGuideTitle", { app: providerNames[provider] });
+    guide.id = "connectionGuide";
+    toggle.setAttribute("aria-controls", guide.id);
+    function reveal(open) {
+      guide.hidden = !open;
+      toggle.setAttribute("aria-expanded", String(open));
+    }
+    reveal(expanded);
+    guide.prepend(el("p", tr(muse ? "museAnother" : "pairAnother")));
+    title.append(el("h3", tr("connectionData")), toggle);
+    help.append(title, address);
+    return help;
+  }
+  if (connecting) {
+    const prompt = el("div", "", "pair-copies");
+    prompt.append(
+      el("span", tr("pairChat", { app: providerNames[provider] })),
+      pairingCopy("pairCopyPrompt", assistantText.setup(url, provider)),
+    );
+    address.append(prompt);
+  }
+  return address;
 }
 function pairingFlow(m, state, interrupted, choose, manage) {
   const a = m.agent,
@@ -684,12 +788,15 @@ function pairingFlow(m, state, interrupted, choose, manage) {
     who.append(el("small", tr("matchCloud", { name: m.cloudName })));
   const progress = el("ol", "", "pair-steps");
   progress.setAttribute("aria-label", tr("newConnection"));
-  const phase = ["ready", "connect", "review"].indexOf(step);
-  for (const [index, key] of [
-    "pairStepOpen",
-    "pairStepConnect",
-    "compareCode",
-  ].entries()) {
+  const muse = m.provider === "muse";
+  const steps = [
+    ["ready", "pairStepOpen"],
+    ["connect", "pairStepConnect"],
+    ["review", "compareCode"],
+  ];
+  if (muse) steps.push(["finishing", "museFinishStep"]);
+  const phase = steps.findIndex(([stage]) => stage === step);
+  for (const [index, [, key]] of steps.entries()) {
     const past = phase < 0 || index < phase;
     const item = el("li", "", past ? "complete" : "");
     const dot = el("span", past ? "" : String(index + 1));
@@ -721,9 +828,6 @@ function pairingFlow(m, state, interrupted, choose, manage) {
   };
   let stop;
   if (step === "ready") {
-    head.textContent = tr(interrupted ? "pairEnded" : "pairFirst");
-    line("pairFirstHelp", { app });
-    if (m.provider === "grok") body.append(grokNotice("pairGrokOverview"));
     const other = availableMachines().find(
       (x) =>
         x.agent !== a &&
@@ -731,14 +835,18 @@ function pairingFlow(m, state, interrupted, choose, manage) {
         pairingStage(x.agent).until,
     );
     if (other) {
-      line("samePlatformBusy", { name: model.agents[other.agent] });
+      head.textContent = tr("samePlatformBusy", { name: model.agents[other.agent] });
       actions.append(
         btn(tr("pairContinue", { name: model.agents[other.agent] }), () =>
           choose(other.agent),
         ),
       );
-    } else if (!model.origin) line("noAddress");
+    } else if (!model.origin) head.textContent = tr("noAddress");
     else {
+      head.textContent = tr(interrupted ? "pairEnded" : "pairFirst", { app });
+      line(muse ? "museAccount" : "pairOneAccount", { name });
+      body.append(pairingGuide(m.provider));
+      if (m.provider === "grok") body.append(grokNotice("pairGrokOverview"));
       actions.append(
         btn(
           tr("openPairing"),
@@ -746,20 +854,11 @@ function pairingFlow(m, state, interrupted, choose, manage) {
           "primary open-pairing",
         ),
       );
-      body.append(el("small", tr("pairOneAccount")));
     }
   } else if (step === "connect") {
     head.textContent = tr("pairConnectNow", { app });
-    line(m.provider === "grok" ? "pairGrokHelp" : "pairAppHelp", { app });
-    const url = model.origin + "/mcp";
-    const address = el("div", "", "pair-address");
-    const copies = el("div", "", "pair-copies");
-    copies.append(
-      pairingCopy("pairCopyURL", url),
-      pairingCopy("pairCopyPrompt", assistantText.setup(url)),
-    );
-    address.append(el("code", url), copies);
-    body.append(address, el("small", tr("pairRetryHelp")));
+    line("pairAppHelp", { name });
+    body.append(pairingGuide(m.provider, { connecting: true }), el("small", tr("pairRetryHelp")));
     stop = btn(
       tr("closePairing"),
       () => post({ op: "closePairing", agent: a, armed: until }),
@@ -767,10 +866,12 @@ function pairingFlow(m, state, interrupted, choose, manage) {
     );
   } else if (step === "review") {
     head.textContent = tr("pairCheckNow");
+    line("pairPageName", { name: (m.cloudName || name) + " · " + a.slice(0, 8) });
     const key = el("div", request.label, "pair-code");
     key.setAttribute("aria-label", tr("compareCode") + " " + request.label);
     body.append(key);
     line("checkBoth");
+    if (muse) body.append(el("p", tr("museSignIn"), "muse-sign-in"));
     const detail = el("details", "", "pair-meta");
     detail.append(
       el("summary", tr("pairCallback")),
@@ -793,7 +894,10 @@ function pairingFlow(m, state, interrupted, choose, manage) {
     );
   } else if (step === "finishing") {
     head.textContent = tr("pairFinishing");
-    line("pairKeepPage", { app });
+    if (muse) {
+      line("museSignIn");
+      line("museWaitForGrant", { name });
+    } else line("pairKeepPage", { app });
   } else {
     head.textContent = tr("pairComplete", { name });
     line("pairDoneHelp");
@@ -801,7 +905,17 @@ function pairingFlow(m, state, interrupted, choose, manage) {
     if (!notified && m.provider === "grok") {
       body.append(grokNotice("grokSetup"));
       actions.append(btn(tr("pairLater"), () => manage(), "link"));
-    } else if (!notified) body.append(el("small", tr("pairNotifyNext")));
+    } else if (!notified)
+      body.append(el("small", tr(m.provider === "muse" ? "museSetup" : "pairNotifyNext")));
+    const remaining = availableMachines().filter(
+      (x) => x.provider === m.provider && x.remote && !model.connections.includes(x.agent),
+    );
+    if (remaining.length === 1 && pairingStage(remaining[0].agent).step === "ready") {
+      const next = remaining[0].agent;
+      actions.append(
+        btn(tr("pairNext", { name: model.agents[next] }), () => choose(next), "pair-next"),
+      );
+    }
     actions.append(
       btn(
         tr(!notified && m.provider === "grok" ? "pairSetHook" : "pairManage"),
@@ -844,16 +958,18 @@ function connectionSettings(which) {
   root.append(notice, overview, detail);
   modal(tr("connections"), root);
   const granted = el("section", "", "granted-machines");
-  const help = el("details", "", "connection-help");
-  help.append(
-    el("summary", tr("commonRules")),
-    el("p", tr("instructions"), "example"),
-  );
-  const commonCopy = el("div", "", "pair-copies");
-  commonCopy.append(pairingCopy("copyCommon", assistantText.common));
-  help.append(commonCopy);
+  const footer = el("footer", "", "device-access");
   const sessionInfo = el("small", "", "connection-session");
-  overview.append(granted, help, sessionInfo);
+  const sessionText = el("span");
+  sessionInfo.append(icon("shield"), sessionText);
+  const revoke = btn(tr("revoke"), () => {
+    const agent = focused;
+    if (!agent || selected || !model.connections.includes(agent)) return;
+    if (confirm(tr("confirmRevoke", { name: model.agents[agent] })))
+      send({ op: "revoke", agent });
+  }, "disconnect");
+  footer.append(sessionInfo, revoke);
+  overview.append(granted, footer);
 
   let focused = "", selected = "", signature = "", lastPoll = 0;
   function choose(a) {
@@ -882,12 +998,14 @@ function connectionSettings(which) {
     sync(true);
   }
   function sync(force = false) {
-    const next = focused + ":" + grantSignature();
-    sessionInfo.textContent = model.sessionUntil
-      ? tr("sessionHelp", {
-          time: new Date(model.sessionUntil).toLocaleString(locale()),
-        })
-      : tr("signedIn");
+    const next = focused + ":" + model.origin + ":" + grantSignature();
+    const expires = model.sessionUntil && new Date(model.sessionUntil).toLocaleString(locale(), {
+      year: "numeric", month: "numeric", day: "numeric",
+      hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    });
+    sessionText.textContent = expires ? tr("verifiedUntil", { time: expires }) : tr("signedIn");
+    sessionInfo.title = expires ? tr("sessionHelp", { time: expires }) : tr("signedIn");
+    revoke.hidden = !model.connections.includes(focused);
     if (!force && next === signature) return;
     if (next !== signature) {
       signature = next;
@@ -1027,6 +1145,17 @@ function grokSettings(agent, enabled) {
   return section;
 }
 
+function settingsDisclosure(type, symbol, text, old, hint) {
+  const details = el("details", "", type);
+  details.open = !!old?.querySelector("." + type + "[open]");
+  const summary = el("summary");
+  summary.append(icon(symbol), el("span", tr(text)));
+  if (hint) summary.append(hint);
+  summary.append(icon("arrow"));
+  details.append(summary);
+  return details;
+}
+
 function connectionRow(granted, m) {
   const a = m.agent;
   const paired = authorized(a);
@@ -1038,9 +1167,12 @@ function connectionRow(granted, m) {
   status.dataset.agent = a;
   const d = el("section", "", "grant-row");
   d.dataset.machine = a;
-  const seen = model.seen.find((x) => x.agent === a)?.seen;
   const summary = el("div", "", "connection-identity");
-  if (paired) status.title = tr("grantHint");
+  if (paired) {
+    status.title = tr("grantHint");
+    status.classList.add("split");
+    setContact(status, a, state);
+  }
   const notified = model.hooks.some((h) => h.agent === a);
   const label = el("span", "", "connection-name");
   label.append(computerLabel(a, "b"));
@@ -1057,23 +1189,28 @@ function connectionRow(granted, m) {
     granted.replaceChildren(d);
     return;
   }
+  const previous = same ? old : null;
+  const settings = el("section", "", "connection-options");
   if (paired) {
+    d.append(pairingGuide(m.provider, {
+      paired: true,
+      expanded: !!previous?.querySelector('.guide-toggle[aria-expanded="true"]'),
+    }));
+    const sync = el("div", "", "sync-setting");
     const syncHelp = el("small", "", "sync-help");
     syncHelp.id = "syncHelp";
     syncHelp.append(tr("syncHelp"), el("span", tr("syncScope")));
-    d.append(syncToggle(a), syncHelp);
+    sync.append(syncToggle(a), syncHelp);
+    settings.append(sync);
   }
   if (paired || notified) {
     const instant = ["grok", "dot"].includes(m.provider) || notified;
-    const notifications = el("details", "", "notification-settings");
-    notifications.open = same && !!old.querySelector(".notification-settings[open]");
-    const heading = el("summary", tr(instant ? "instantNotice" : "autoPickup"));
-    if (instant) {
-      const hint = el("span", tr(notified ? "hookOn" : "hookOff"), "hook-status");
-      hint.dataset.configured = String(notified);
-      heading.append(hint);
-    }
-    notifications.append(heading);
+    const hint = instant && el("span", tr(notified ? "hookOn" : "hookOff"), "hook-status");
+    if (hint) hint.dataset.configured = String(notified);
+    const notifications = settingsDisclosure(
+      "notification-settings", instant ? "todo" : "clock",
+      instant ? "instantNotice" : "autoPickup", previous, hint,
+    );
     if (paired && m.provider === "grok")
       notifications.append(grokSettings(a, notified));
     else if (paired && !notified) {
@@ -1086,24 +1223,28 @@ function connectionRow(granted, m) {
         if (m.provider !== "grok" || confirm(tr("hookRemoveConfirm")))
           send({ op: "unhook", agent: a });
       }));
-    d.append(notifications);
+    settings.append(notifications);
+  }
+  if (paired) {
+    const help = settingsDisclosure("connection-help", "document", "commonRules", previous);
+    const commonCopy = el("div", "", "pair-copies");
+    commonCopy.append(pairingCopy("copyCommon", assistantText.common));
+    help.append(el("p", tr("instructions")), commonCopy);
+    settings.append(help);
   }
   if (m.cloudName && m.name !== m.cloudName) {
-    d.append(el("small", tr("matchCloud", { name: m.cloudName })));
+    const cloud = el("div", "", "connection-cloud");
+    cloud.append(icon("cloud"), el("span", tr("cloudLabel")), el("span", m.cloudName, "cloud-value"));
     if (m.cloudVersion)
-      d.append(btn(tr("renameCloud"), () => registerDialog(m)));
+      cloud.append(btn(tr("renameCloud"), () => registerDialog(m)));
+    settings.append(cloud);
   }
-  if (model.expired.includes(a)) d.append(el("p", tr("revokeFirst")));
-  const access = box();
-  access.classList.add("device-access");
-  if (seen) access.append(el("small", tr("lastContact", { time: time(seen) })));
-  if (model.connections.includes(a))
-    access.append(
-      btn(tr("revoke"), () => {
-        if (confirm(tr("confirmRevoke"))) send({ op: "revoke", agent: a });
-      }, "disconnect"),
-    );
-  if (access.childElementCount) d.append(access);
+  if (settings.childElementCount) {
+    const group = el("section", "", "settings-group");
+    group.append(el("h3", tr("connectionOptions")), settings);
+    d.append(group);
+  }
+  if (model.expired.includes(a)) d.append(el("p", tr("revokeFirst"), "expired-help"));
   // Keep an unfinished webhook draft in memory only for the same live grant.
   const form = paired && same && old.querySelector(".hook-form");
   if (form && !!old.querySelector(".hook-edit") === !!d.querySelector(".hook-edit")) {
@@ -1989,7 +2130,7 @@ function renderHighlights() {
     : overviewMachines();
   if (!active.length) {
     if (!local) {
-      const connect = btn(tr("connectOne"), () => setup());
+      const connect = btn(tr("newMachine"), addComputer);
       connect.prepend(icon("plus"));
       const save = btn(tr("startLocal"), () => showRecipients(true));
       region.append(box(el("span", tr("grantEmpty")), connect, save));

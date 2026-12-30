@@ -269,7 +269,8 @@ test(
       const early = await request(start, null, { "accept-language": "zh-TW" });
       assert.equal(early.status, 403);
       const guide = await early.text();
-      assert.match(guide, /開放配對 10 分鐘/);
+      assert.match(guide, /新增並配對/);
+      assert.match(guide, /繼續配對.*開放配對 10 分鐘/);
       assert.match(guide, /href="">已開放，重試連線/);
       assert(!guide.includes(client_id) && !guide.includes("http-equiv"));
       assert(!early.headers.has("set-cookie"));
@@ -346,9 +347,17 @@ test(
       );
       const tooLate = { op: "closePairing", agent: a, id: row.id };
       assert.equal((await admin(tooLate)).status, 400);
+      const beforeRedirect = Date.now();
       const confirm = await request("/confirm", null, { cookie: ticket });
+      const afterRedirect = Date.now();
       assert.equal(confirm.status, 302);
-      assert((await snap()).authorizing.some((x) => x.agent === a));
+      const pending = (await snap()).authorizing.find((x) => x.agent === a);
+      assert(pending);
+      assert(
+        pending.until >= beforeRedirect + 180_000 &&
+          pending.until <= afterRedirect + 180_000,
+        "Allow three minutes from the redirect for the app to finish signing in",
+      );
       const location = new URL(confirm.headers.get("location"));
       assert.equal(location.searchParams.get("state"), "own");
       const params = {

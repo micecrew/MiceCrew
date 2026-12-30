@@ -21,6 +21,9 @@ async function verifyDesk() {
       if (condition()) return;
       await new Promise((resolve) => setTimeout(resolve, 35));
     }
+    // A hidden WebView can coalesce the final poll with the opening's timer.
+    // Always inspect the resulting DOM once after that last await.
+    if (condition()) return;
     throw Error(
       label +
         " " +
@@ -80,6 +83,7 @@ async function verifyDesk() {
   }
   for (const text of [
     assistantText.setup("https://example.invalid/mcp"),
+    assistantText.setup("https://example.invalid/mcp", "muse"),
     assistantText.common,
     assistantText.routine,
     grokRunRule,
@@ -777,6 +781,7 @@ async function verifyDesk() {
     switchTo,
   });
   await verifyFollowUp(local, { one, expect, until, navigate, changeText });
+  await verifyEnrollment(local, { one, expect, until, navigate });
   await verifyPairing(local, { one, expect, until, navigate });
   await verifySchedules(local, {
     one,
@@ -800,8 +805,10 @@ async function verifyDesk() {
   };
   const snapshot = {
     ...local,
+    origin: "https://workspace.example.invalid",
     machines: local.machines.map((m) => ({
       ...m,
+      project: m.agent === "duet" ? "Writing" : m.project,
       remote: m.agent !== second,
       cloudName: m.name,
       cloudVersion: m.agent === second ? 0 : 1,
@@ -855,6 +862,11 @@ async function verifyDesk() {
     }
     const body = JSON.parse(init.body);
     sent.push(body);
+    if (body.op === "createMachine")
+      Object.assign(snapshot.machines.find((m) => m.agent === body.agent),
+        { remote: true, cloudVersion: 1, cloudName: body.name });
+    if (body.op === "arm")
+      snapshot.armed = [{ agent: body.agent, armed: Date.now() + 600000 }];
     if (body.op === "grok")
       snapshot.hooks = [{ agent: body.agent, expires: Date.now() + 900000 }];
     if (body.op === "track") {
@@ -948,13 +960,13 @@ async function verifyDesk() {
       page === "machines" && !dlg.open &&
         all(".side-scroll [data-page=machines]").length === 1 &&
         all("#extras [data-page=machines]").length === 1 &&
-        one("#otherComputers").hidden && !machine("grok").offsetWidth &&
+        !one("#otherComputers, .other-toggle") && machine("grok").offsetWidth &&
         machine("dot").querySelector(".grant-dot") &&
         machine("dot").querySelector(".connection.ok"),
-      "Overview and sidebar share the directory, other computers collapsed",
+      "The directory shows existing computers in one list",
     );
     search("Research Mac");
-    expect(machine(second)?.offsetWidth && !machine("dot"), "Find a hidden computer directly");
+    expect(machine(second)?.offsetWidth && !machine("dot"), "Find an unregistered computer directly");
     manageFromSettings();
     expect(
       one("#query").value === "Research Mac" && machine(second)?.offsetWidth && !machine("dot"),
@@ -965,23 +977,25 @@ async function verifyDesk() {
     expect(
       all("#content .grant-row").length === 1 &&
         all('#content [role="switch"]').length === 1 &&
+        one(".connection-identity .connection.ok span")?.title &&
+        one(".device-access .disconnect") && !one(".connection-options .disconnect") &&
+        !one(".connection-help").open &&
         one('[data-sync-agent="dot"]').offsetWidth > 0 &&
         one('[data-sync-agent="dot"]').getAttribute("aria-checked") === "false",
       "Only the selected, authorized computer has a visible sync switch",
     );
     one("#close").click();
-    one(".other-toggle").click();
     expect(
-      !one("#otherComputers").hidden &&
-        one(".other-toggle").getAttribute("aria-expanded") === "true" &&
+      machine("grok").querySelector(".device-link").textContent === tr("reconnectMachine") &&
         machine("grok").querySelector(".connection.warn").textContent ===
           copy("授權過期", "Access expired", "授权过期"),
       "Expired grants available for reconnect",
     );
     openConnection("grok");
     expect(
-      one("#content .grant-row .connection.warn") && !one("#content .sync-toggle"),
-      "Expired grants cannot enable sync",
+      one(".pair-enroll .primary").textContent === tr("reconnectConfirm") &&
+        !one("#content .sync-toggle, .pair-help") && !sent.length,
+      "Expired grants require explicit confirmation before reconnecting",
     );
     one("#close").click();
     navigate("home");
@@ -1017,15 +1031,16 @@ async function verifyDesk() {
     );
     one(".grant-empty button").click();
     expect(
-      page === "machines" && !dlg.open && !one(".other-toggle") &&
+      page === "machines" && dlg.open && one(".platform-option[data-provider=dot]") &&
         machine("dot").querySelector(".device-link").offsetWidth > 0,
-      "Empty workspace offers pairing without a second selection screen",
+      "Empty workspace opens the same Add computer flow",
     );
+    one("#close").click();
     snapshot.connections.push("dot");
     await refresh(true);
     expect(
       machine("dot").querySelector(".connection.ok") &&
-        one("#otherComputers").hidden && one("#people .grant-dot"),
+        machine(second).offsetWidth && one("#people .grant-dot"),
       "Live grant restored in directory and sidebar",
     );
     navigate("inbox");
@@ -1109,26 +1124,23 @@ async function verifyDesk() {
     );
     one("#close").click();
     navigate("machines");
-    one(".other-toggle").click();
     openConnection(second);
     expect(
       one("#content .example").textContent.includes(second),
       "Machine registration must show ID",
     );
     one("#content .primary").click();
-    await waitForSave("Register machine");
+    await until(() => !busy && one('.pair-flow[data-step="connect"]'), "Registration opens pairing");
     expect(
       sent[2].op === "createMachine" &&
         sent[2].name === "Research Mac" &&
         sent[2].provider === "dot" &&
         sent[2].agent === second &&
-        Object.keys(sent[2]).length === 4,
-      "Explicit registration payload",
+        Object.keys(sent[2]).length === 4 && sent[3].op === "arm" && sent[3].agent === second,
+      "Registration and the pairing window use the same ID",
     );
-    Object.assign(
-      snapshot.machines.find((m) => m.agent === second),
-      { remote: true, cloudVersion: 1 },
-    );
+    one("#close").click();
+    snapshot.armed = [];
     navigate("home");
     await refresh(true);
     expect(
@@ -1151,9 +1163,9 @@ async function verifyDesk() {
     one("[name=title]").value = "Send to second Dot";
     await submit();
     expect(
-      sent[3].op === "assign" &&
-        sent[3].agent === second &&
-        !Object.hasOwn(sent[3], "note"),
+      sent[4].op === "assign" &&
+        sent[4].agent === second &&
+        !Object.hasOwn(sent[4], "note"),
       "Target second machine",
     );
     const extraGrok = "55551111-2222-4333-8444-000000000009";
@@ -1193,8 +1205,8 @@ async function verifyDesk() {
     one("details[open] form").requestSubmit();
     await until(() => !busy && !!one(".hook-edit"), "Mock Grok webhook");
     expect(
-      sent[4].agent === extraGrok && sent[4].op === "grok" &&
-        sent[4].secret === "mock-key-only" && dlg.open &&
+      sent[5].agent === extraGrok && sent[5].op === "grok" &&
+        sent[5].secret === "mock-key-only" && dlg.open &&
         !one(".hook-edit").open && !one(".hook-edit [name=secret]").value &&
         !one(".hook-edit [name=url]").value &&
         one('.grant-row .notification-settings[open] .hook-status[data-configured="true"]') &&
@@ -1262,9 +1274,10 @@ async function verifyDesk() {
     snapshot.connections = snapshot.connections.filter((a) => a !== "dot");
     await refresh(true);
     expect(
-      !dlg.open && !machine("dot").querySelector(".grant-dot") &&
-        !machine("dot").offsetWidth,
-      "Revocation closes the active settings and removes the computer from the paired list",
+      !dlg.open && !authorized("dot") && !one('#people [data-machine="dot"]') &&
+        !machine("dot").querySelector(".grant-dot") &&
+        machine("dot").querySelector(".device-link").textContent === tr("resumeLink"),
+      "Revocation removes paired access and keeps only the reconnect action in the directory",
     );
     snapshot.connections.push("dot");
     await refresh(true);
@@ -1311,7 +1324,7 @@ async function verifyDesk() {
   return (
     "OK (" +
     initial +
-    ") — Solo OFF opening, multi-machine create, rename, filters, archive, restore, registration and dispatch, switching languages, 24h follow-up, quick progress, roles, task, decision, drag, reopen, history, search, demo isolation, simulated cloud dispatch, reply and sign-out, scaled composer, file library and filters, attachment picker/drop, SHA-256, limits, staging, cancel, retry, draft publish, expiry, quota, manual-only downloads, all cleanup states and session isolation, unified directory, per-device sync, paired-only overview, pending/expired/revoked grants, reconnect, sidebar, daily summary, activity/task views, storage reminders and refresh continuity, conversation composer, Enter and IME, local save, draft preservation, multi-Dot targeting, activity feed, threaded replies, conflict and text-size guards, inline upload cancellation, schedule prompt and payload preview, v0.10 compatibility, reports, private marks, cloud schedule previews, past and next runs, reply links, monitor and dispatch states, plus menu and shortcut routes"
+    ") — Solo OFF opening, multi-machine create, rename, filters, archive, restore, guided pairing, Muse client ID, multi-account resume, registration and dispatch, switching languages, 24h follow-up, quick progress, roles, task, decision, drag, reopen, history, search, demo isolation, simulated cloud dispatch, reply and sign-out, scaled composer, file library and filters, attachment picker/drop, SHA-256, limits, staging, cancel, retry, draft publish, expiry, quota, manual-only downloads, all cleanup states and session isolation, unified directory, per-device sync, paired-only overview, pending/expired/revoked grants, reconnect, sidebar, daily summary, activity/task views, storage reminders and refresh continuity, conversation composer, Enter and IME, local save, draft preservation, multi-Dot targeting, activity feed, threaded replies, conflict and text-size guards, inline upload cancellation, schedule prompt and payload preview, v0.10 compatibility, reports, private marks, cloud schedule previews, past and next runs, reply links, monitor and dispatch states, plus menu and shortcut routes"
   );
 }
 
@@ -2974,6 +2987,137 @@ async function verifyFollowUp(
   }
 }
 
+async function verifyEnrollment(local, { one, expect, until, navigate }) {
+  const original = window.fetch;
+  const { snapshot: s } = fileFixture(local);
+  const read = window.fetch;
+  const second = crypto.randomUUID();
+  const preset = s.machines.find((m) => m.agent === "muse");
+  Object.assign(preset, { name: "Meta Muse", cloudName: "Meta Muse", version: 1, project: "" });
+  s.agents.muse = preset.name;
+  delete s.roles.muse;
+  s.tasks = [];
+  s.seen = [];
+  s.connections = ["dot", "grok"];
+  s.expired = ["grok"];
+  s.tracking = [];
+  s.schedules = [];
+  s.authorizing = [];
+  const calls = [];
+  let rejectRegistration = false;
+  let dismissWhileSaving = false;
+  window.fetch = async (url, init) => {
+    if (url === "/muse-client")
+      return Response.json({ origin: s.origin, clientId: "public.demo" });
+    if (!init?.body || !["/local", "/api"].includes(url)) return read(url, init);
+    const b = JSON.parse(init.body);
+    calls.push(b);
+    const m = s.machines.find((x) => x.agent === b.agent);
+    if (url === "/local" && b.op === "saveMachine") {
+      const agent = b.agent || (dismissWhileSaving ? crypto.randomUUID() : second);
+      const row = m || { agent, remote: false, cloudVersion: 0, version: 0 };
+      if (!m) s.machines.push(row);
+      Object.assign(row, { name: b.name, project: b.project, provider: b.provider, version: row.version + 1 });
+      s.agents[agent] = b.name;
+      s.roles[agent] = b.job;
+      if (dismissWhileSaving) one("#close").click();
+      return Response.json({ ok: true, agent });
+    }
+    if (b.op === "createMachine" && rejectRegistration)
+      return Response.json({ error: "Test registration failure" }, { status: 409 });
+    if (b.op === "createMachine" || b.op === "renameMachine")
+      Object.assign(m, { remote: true, cloudVersion: m.cloudVersion + 1, cloudName: b.name });
+    else if (b.op === "arm")
+      s.armed = [{ agent: b.agent, armed: Date.now() + 600000 }];
+    else if (b.op === "revoke") {
+      s.connections = s.connections.filter((id) => id !== b.agent);
+      s.expired = [];
+    } else throw Error("Unexpected registration action");
+    return Response.json({ ok: true });
+  };
+  const open = () => one("#addMachine").click();
+  const pick = () => one(".platform-option[data-provider=muse]").click();
+  const connectedStep = (id) => until(
+    () => !busy && one('.pair-flow[data-step="connect"]')?.dataset.machine === id,
+    "Go straight to the connector for " + id,
+  );
+  try {
+    await refresh(true);
+    navigate("machines");
+    expect(!one('.machine-line[data-machine=muse]') && one('.machine-line[data-machine=duet]'),
+      "Hide untouched defaults but retain configured computers");
+    open();
+    expect(document.querySelectorAll(".platform-option").length === 4 &&
+      !one(".resume-machine[data-machine=muse]") && !calls.length,
+      "Offer all four platforms without creating a computer");
+    pick();
+    expect(one(".computer-form [name=name]").value === "Meta Muse", "Use the free default name");
+    one(".computer-form [name=name]").value = "Muse Work";
+    one(".computer-form [name=project]").value = "private project";
+    one(".computer-form [name=job]").value = "private role";
+    one(".computer-form .primary").click();
+    await connectedStep("muse");
+    expect(
+      calls.map((b) => b.op).join() === "saveMachine,renameMachine,arm" &&
+        calls.every((b) => b.agent === "muse") && calls[1].version === 1 &&
+        !JSON.stringify(calls.slice(1)).includes("private") &&
+        one(".pair-address") && !one(".approve-pairing"),
+      "First account reuses its default ID and opens pairing without approving it",
+    );
+    one("#close").click();
+    open();
+    pick();
+    await connectedStep("muse");
+    expect(calls.length === 3, "Resume the open window without creating a duplicate");
+    s.armed = [];
+    s.connections.push("muse");
+    await refresh(true);
+    expect(one('.pair-flow[data-step="done"]'), "Finish in the same dialog");
+    one("#close").click();
+    open();
+    pick();
+    rejectRegistration = true;
+    one(".computer-form .primary").click();
+    await until(() => !busy && one(".add-computer .primary"), "Registration failure keeps saved computer");
+    expect(calls[3].op === "saveMachine" && !calls[3].agent &&
+      calls[4].op === "createMachine" && calls[4].agent === second &&
+      one('.machine-line[data-machine="' + second + '"] .device-link') &&
+      authorized("muse") && calls.length === 5, "Failed registration never opens another window");
+    one("#close").click();
+    open();
+    pick();
+    one('.resume-machine[data-machine="' + second + '"]').click();
+    rejectRegistration = false;
+    one(".pair-enroll .primary").click();
+    await connectedStep(second);
+    expect(calls[5].agent === second && calls[5].op === "createMachine" &&
+      calls[6].agent === second && calls[6].op === "arm" && authorized("muse"),
+      "Resume the saved second ID without touching the first grant");
+    one("#close").click();
+    one(".machine-line[data-machine=grok] .device-link").click();
+    expect(calls.length === 7 && one(".pair-enroll .primary").textContent === tr("reconnectConfirm"),
+      "Reconnecting an expired grant waits for confirmation");
+    one(".pair-enroll .primary").click();
+    await connectedStep("grok");
+    expect(calls[7].op === "revoke" && calls[8].op === "arm" &&
+      calls.slice(7).every((b) => b.agent === "grok"), "Renew only the selected expired grant");
+    one("#close").click();
+    open();
+    one(".platform-option[data-provider=dot]").click();
+    dismissWhileSaving = true;
+    one(".computer-form .primary").click();
+    await until(() => !busy && !dlg.open && calls.length >= 10, "Dismiss during local save");
+    expect(calls.length === 10 && calls[9].op === "saveMachine" &&
+      one('.machine-line[data-machine="' + s.machines.at(-1).agent + '"] .device-link'),
+      "Closing during save leaves the local computer available without registering or arming it");
+  } finally {
+    if (dlg.open) dlg.close();
+    window.fetch = original;
+    await refresh(true);
+    navigate("home");
+  }
+}
+
 async function verifyPairing(local, { one, expect, until, navigate }) {
   const real = window.fetch,
     sim = fileFixture(local),
@@ -2982,6 +3126,23 @@ async function verifyPairing(local, { one, expect, until, navigate }) {
   s.connections = ["dot", "grok"];
   s.expired = [];
   s.authorizing = [];
+  const first = s.machines.find((m) => m.agent === "muse");
+  first.cloudName = "Meta Muse";
+  const second = crypto.randomUUID();
+  s.agents[second] = "Muse 02";
+  s.machines.push({ ...first, agent: second, name: "Muse 02", cloudName: "Muse 02" });
+  const url = s.origin + "/mcp";
+  const clientId = "mock-public-muse.." + "A".repeat(320) + ".end";
+  let clientReads = 0, failClient = false;
+  const clientReady = () => until(
+    () => one(".pair-client input")?.value === clientId,
+    "Show a complete Muse client ID",
+  );
+  let copied = "";
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText: async (value) => { copied = value; } },
+  });
   const sent = [];
   const button = () => one(".approve-pairing");
   const stage = (step) => one("dialog[open] .pair-flow")?.dataset.step === step;
@@ -2995,6 +3156,11 @@ async function verifyPairing(local, { one, expect, until, navigate }) {
     callback: "https://example.invalid/pair",
   });
   window.fetch = async (url, init) => {
+    if (url === "/muse-client") {
+      clientReads++;
+      if (failClient) return Response.json({}, { status: 503 });
+      return Response.json({ origin: s.origin, clientId });
+    }
     if (url !== "/api" || !init?.body) return base(url, init);
     const b = JSON.parse(init.body);
     sent.push(b);
@@ -3014,19 +3180,77 @@ async function verifyPairing(local, { one, expect, until, navigate }) {
     navigate("home");
     await refresh(true);
     navigate("machines");
-    one(".other-toggle").click();
+    for (const [id, path, field] of [
+      ["duet", "Customize", "Remote MCP server URL"],
+      ["grok", "Remote HTTPS", "Server URL"],
+      ["dot", "Plugins", "Connection"],
+    ]) {
+      setup(id);
+      one(".guide-toggle")?.click();
+      const guide = one(".pair-guide");
+      expect(
+        !one(".pair-client, .muse-sign-in") && !clientReads &&
+          guide?.offsetWidth && guide.textContent.includes(path) &&
+          guide.textContent.includes(field) &&
+          (one(".pair-url input")?.value || one(".pair-address code")?.textContent) === url,
+        "Provider-specific MCP guide for " + id,
+      );
+      one("#close").click();
+    }
     one('.machine-line[data-machine="muse"] .device-link').click();
+    const origin = s.origin;
+    s.origin = "";
+    await refresh(true);
     expect(
-      stage("ready") && !one(".pair-address") && !sent.length,
-      "MCP setup comes after opening the pairing window",
+      !one(".open-pairing, .pair-address") && one(".pair-body").textContent.includes(tr("noAddress")),
+      "Never offer an incomplete URL",
+    );
+    failClient = true;
+    s.origin = origin;
+    await refresh(true);
+    await until(() => one(".pair-client button"), "Retry a failed client ID lookup");
+    expect(
+      one(".pair-client button").textContent === tr("retry") &&
+        one(".pair-client input").hidden && !sent.length,
+      "Never copy an unavailable ID or start a pairing request",
+    );
+    failClient = false;
+    one(".pair-client button").click();
+    await clientReady();
+    one(".pair-address-heading button").click();
+    expect(
+      stage("ready") && one(".pair-address code").textContent === url &&
+        one(".pair-guide b").textContent.includes("Custom connectors") &&
+        one(".pair-guide p").textContent.includes("MCP server URL") &&
+        one(".pair-body").textContent.includes(tr("museAccount", { name: "Muse 01" })) &&
+        one(".pair-guide").textContent.includes("Client Secret") &&
+        one(".pair-guide .muse-sign-in").textContent.includes("muse.ai") &&
+        !one(".pair-address .pair-copies") && copied === url && !sent.length,
+      "Preview and copy only the public URL before opening pairing",
+    );
+    one(".pair-client button").click();
+    expect(
+      copied === clientId && one(".pair-client input").readOnly &&
+        dlg.scrollWidth <= dlg.clientWidth + 1 && !sent.length,
+      "Copy the entire public ID independently of the URL without horizontal overflow",
     );
     one(".open-pairing").click();
     await settled("connect");
+    await clientReady();
+    one(".pair-address .pair-copies button").click();
     expect(
       sent[0].agent === "muse" &&
-        one(".pair-address code").textContent === s.origin + "/mcp" &&
+        one(".pair-address code").textContent === url && copied === assistantText.setup(url, "muse") &&
+        !copied.includes(clientId) && copied.includes("Client ID") && !copied.includes("DCR") &&
         one(".pair-clock").textContent,
-      "Show the correct address and deadline",
+      "Show the correct address, chat prompt and deadline",
+    );
+    one("#close").click();
+    setup(second);
+    expect(
+      !one(".open-pairing, .pair-address") &&
+        one(".pair-body").textContent.includes(tr("samePlatformBusy", { name: "Muse 01" })),
+      "Do not direct a second account to the first account’s pairing window",
     );
     one("#close").click();
     one('.machine-line[data-machine="grok"] .device-link').click();
@@ -3051,6 +3275,9 @@ async function verifyPairing(local, { one, expect, until, navigate }) {
     expect(
       stage("review") &&
         one(".pair-code").textContent === "FirstReq" &&
+        one(".pair-body").textContent.includes("Meta Muse · muse") &&
+        one(".muse-sign-in").textContent === tr("museSignIn") &&
+        !one(".pair-flow .pair-address") &&
         sent.length === 3,
       "Review inside the open dialog, never auto-approve",
     );
@@ -3088,6 +3315,9 @@ async function verifyPairing(local, { one, expect, until, navigate }) {
       sent[4].op === "approve" &&
         sent[4].id === "LastCode-final" &&
         !authorized("muse") &&
+        one(".pair-steps li:last-child").getAttribute("aria-current") === "step" &&
+        one(".pair-body").textContent.includes(tr("museSignIn")) &&
+        one(".pair-body").textContent.includes(tr("museWaitForGrant", { name: "Muse 01" })) &&
         !button(),
       "Approval waits for the token exchange",
     );
@@ -3095,14 +3325,83 @@ async function verifyPairing(local, { one, expect, until, navigate }) {
     s.connections.push("muse");
     await refresh(true);
     expect(
-      stage("done") && authorized("muse") && !one(".pair-code"),
+      stage("done") && authorized("muse") && !one(".pair-code") &&
+        one(".pair-next").textContent.includes("Muse 02"),
       "Grant appears without leaving settings",
     );
-    one(".pair-actions .primary").click();
+    one(".pair-next").click();
+    await clientReady();
+    one(".pair-client button").click();
     expect(
-      one('.granted-machines [data-machine="muse"] [data-sync-agent="muse"]') && sent.length === 5,
-      "Manage the newly paired machine",
+      stage("ready") && one(".pair-flow").dataset.machine === second &&
+        copied === clientId &&
+        one(".pair-flow .pair-address code").textContent === url &&
+        one(".pair-flow .pair-guide b").textContent.includes("Custom connectors") &&
+        sent.length === 5,
+      "Preview the same endpoint for another Muse without automatically arming it",
     );
+    one(".open-pairing").click();
+    await settled("connect");
+    expect(sent[5].agent === second && authorized("muse"), "Arm the exact second Muse");
+    s.armed = [];
+    s.connections.push(second);
+    await refresh(true);
+    expect(stage("done") && !one(".pair-next"), "No more unpaired Muse accounts");
+    const reads = clientReads;
+    one(".pair-actions .primary").click();
+    await clientReady();
+    expect(
+      one(".granted-machines [data-sync-agent]").dataset.syncAgent === second &&
+        sent.length === 6 && clientReads === reads + 1 &&
+        one(".pair-help .pair-guide").hidden && one(".pair-help .pair-client input").offsetWidth &&
+        one(".pair-url input").value === url && one(".pair-url input").readOnly &&
+        one(".pair-url button").getAttribute("aria-label") === tr("pairCopyURL") &&
+        one(".pair-client button").getAttribute("aria-label") === tr("copyMuseClientId") &&
+        dlg.scrollWidth <= dlg.clientWidth + 1,
+      "Show both connection fields and distinct copy actions with the guide closed",
+    );
+    one(".pair-url button").click();
+    expect(copied === url, "Copy full MCP URL from settings");
+    one(".pair-client button").click();
+    expect(copied === clientId, "Copy full Muse client ID from settings");
+    one(".guide-toggle").click();
+    expect(
+      one(".guide-toggle").getAttribute("aria-expanded") === "true" &&
+        one("#connectionGuide").offsetWidth && one("#connectionGuide .muse-sign-in") &&
+        one("#connectionGuide").textContent.includes("Client Secret") &&
+        clientReads === reads + 1 && sent.length === 6,
+      "Expand pairing help without registering again or affecting either grant",
+    );
+    one(".guide-toggle").click();
+    one(".notification-settings summary").click();
+    one(".connection-help summary").click();
+    expect(
+      one(".pair-guide").hidden && one(".notification-settings p").textContent === tr("museSetup") &&
+        one(".connection-help .pair-copy").offsetWidth,
+      "Pickup and shared instructions work independently of the pairing guide",
+    );
+    const confirmRevoke = window.confirm;
+    let question;
+    try {
+      window.confirm = (message) => { question = message; return false; };
+      one(".device-access .disconnect").click();
+      expect(
+        question === tr("confirmRevoke", { name: "Muse 02" }) &&
+          sent.length === 6 && authorized("muse") && authorized(second),
+        "Identify the selected account before revoking and preserve both grants on cancel",
+      );
+    } finally {
+      window.confirm = confirmRevoke;
+    }
+    const write = navigator.clipboard.writeText;
+    navigator.clipboard.writeText = async () => { throw Error("Clipboard unavailable"); };
+    one(".pair-client button").click();
+    const field = one(".pair-help .pair-client input");
+    await until(
+      () => field.selectionStart === 0 && field.selectionEnd === clientId.length,
+      "Select the full client ID if WebKit blocks clipboard access",
+    );
+    navigator.clipboard.writeText = write;
     one("#close").click();
     s.requests = [
       { ...request("ExpireMe-more"), agent: "duet", until: Date.now() - 1 },
@@ -3115,6 +3414,7 @@ async function verifyPairing(local, { one, expect, until, navigate }) {
       "Expired requests cannot be approved from the workspace shortcut",
     );
   } finally {
+    delete navigator.clipboard;
     if (dlg.open) dlg.close();
     window.fetch = real;
     await refresh(true);

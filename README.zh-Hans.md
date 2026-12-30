@@ -90,7 +90,7 @@ node local.mjs
 ## 连接第一个助手
 
 1. 先从[纯文本部署](docs/SELF_HOST.md#preview-the-deployment)开始。用 Cloudflare Access 保护 `/admin`，仅允许你本人的完整邮箱地址访问。需要附件时再启用 R2。
-2. 登录后打开“电脑管理”，点击目标电脑旁的“配对”，按照[配对指南](docs/PAIRING.md)核对两边的配对码。
+2. 登录后打开“电脑管理 → 添加电脑”，选择平台、填写名称，再点击“添加并配对”。按照[配对指南](docs/PAIRING.md)核对两边的配对码后再确认。
 3. 发送一个只需回复 `MICE-OK` 的测试任务，请助手主动查收。在看板上确认回复后，再配置自动通知或定时查收。
 
 助手在原应用中执行任务，任务进入队列后仍须由助手接收。内置连接配置涵盖 ChatGPT Dot、Claude Duet、Grok Bot 和 Meta Muse。实际能否连接取决于账号权限、远程 MCP 支持和 OAuth 回调设置。

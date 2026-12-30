@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -43,6 +43,84 @@ async function connect({ directory, apps }, opts) {
     },
   };
 }
+
+test("Muse 的公開 Client ID 僅依工作台註冊一次，不外送本人憑證，重新啟動可沿用", async (t) => {
+  const workspace = sandbox(t);
+  const origin = "https://test.hub.workers.dev";
+  const callback = "https://agent.meta.ai/api/hatch/oauth/callback";
+  const events = [];
+  const start = (host) => connect(workspace, {
+    origin: host,
+    getToken: async () => "owner-session",
+    request: async (url, init) => {
+      if (url === host + "/admin") return Response.json({ tasks: [], rev: 1 });
+      events.push({ url, init });
+      return Response.json({
+        client_id: "muse-" + events.length,
+        token_endpoint_auth_method: "none",
+        redirect_uris: [callback],
+      }, { status: 201 });
+    },
+  });
+  const first = await start(origin);
+  const get = (app) => app.call({}, "muse-client");
+  assert.equal((await get(first)).status, 403);
+  await first.call(null, "api");
+  assert.equal((await first.call(null, "muse-client")).status, 403);
+  assert.equal(events.length, 0);
+  const expected = { status: 200, origin, clientId: "muse-1" };
+  assert.deepEqual(await Promise.all([get(first), get(first)]), [expected, expected]);
+  first.close();
+  assert.equal(events.length, 1);
+  const [{ url, init }] = events;
+  assert.equal(url, origin + "/register");
+  assert.equal(init.method, "POST");
+  assert.equal(init.redirect, "error");
+  assert.equal(init.credentials, "omit");
+  assert.deepEqual(init.headers, { "Content-Type": "application/json" });
+  assert.deepEqual(JSON.parse(init.body), {
+    redirect_uris: [callback],
+    token_endpoint_auth_method: "none",
+  });
+  const cache = JSON.parse(readFileSync(join(workspace.directory, "local-data", "muse-client.json")));
+  assert.deepEqual(cache, { origin, redirectUri: callback, clientId: expected.clientId });
+  const reopened = await start(origin);
+  await reopened.call(null, "api");
+  assert.deepEqual(await get(reopened), expected);
+  reopened.close();
+  const other = await start("https://other.demo.workers.dev");
+  await other.call(null, "api");
+  assert.equal((await get(other)).clientId, "muse-2");
+  assert.equal(events.length, 2);
+});
+
+test("Muse 註冊遇到密鑰、錯誤回呼或無效回應時不顯示、不儲存，可重試", async (t) => {
+  const origin = "https://test.hub.workers.dev";
+  const valid = {
+    client_id: "public-client",
+    token_endpoint_auth_method: "none",
+    redirect_uris: ["https://agent.meta.ai/api/hatch/oauth/callback"],
+  };
+  const responses = [
+    { ...valid, client_secret: "unexpected" },
+    { ...valid, redirect_uris: ["https://other.invalid"] },
+    { ...valid, client_id: "" },
+    valid,
+  ];
+  const app = await connect(sandbox(t), {
+    origin, getToken: async () => "owner-session",
+    request: async (url) => url === origin + "/admin"
+      ? Response.json({ tasks: [], rev: 1 })
+      : Response.json(responses.shift(), { status: 201 }),
+  });
+  await app.call(null, "api");
+  for (let n = 0; n < 3; n++) {
+    const result = await app.call({}, "muse-client");
+    assert.equal(result.status, 503);
+    assert(!result.clientId && !result.client_secret);
+  }
+  assert.equal((await app.call({}, "muse-client")).clientId, valid.client_id);
+});
 
 test("背景更新逾時與斷線可重試，拒絕授權則鎖定，不自動登入或重送", async (t) => {
   const actions = [],
@@ -318,6 +396,42 @@ test("同平台多機可改名、轉派與封存，重開後任務和歷程仍�
     false,
   );
   assert.ok((await next.call({ op: "assign", agent: dot, title: "還原" })).ok);
+});
+test("新增 Muse 沿用首台代號，第二個帳號獨立登記與配對，私有分工留在本機", async (t) => {
+  const sent = [];
+  const cloud = [{ agent: "muse", provider: "muse", name: "Meta Muse", version: 1, archived: false }];
+  const { call } = await connect(sandbox(t), {
+    origin: "https://test.hub.workers.dev",
+    getToken: async () => "test",
+    request: async (url, req) => {
+      if (!req.body) return Response.json({ machines: cloud, tasks: [], rev: 1 });
+      const b = JSON.parse(req.body);
+      sent.push(b);
+      if (b.op === "renameMachine") Object.assign(cloud[0], { name: b.name, version: 2 });
+      if (b.op === "createMachine")
+        cloud.push({ agent: b.agent, provider: b.provider, name: b.name, version: 1, archived: false });
+      return Response.json({ ok: true });
+    },
+  });
+  const snapshot = () => call(null, "api");
+  const first = (await snapshot()).machines.find((m) => m.agent === "muse");
+  const profile = { ...machine("Muse Work", "muse"), agent: first.agent, version: first.version };
+  assert.equal((await call(profile)).agent, "muse");
+  assert.equal((await snapshot()).machines.find((m) => m.agent === "muse").version, 2);
+  const rename = { op: "renameMachine", agent: first.agent, version: first.cloudVersion, name: profile.name };
+  await call({ ...profile, ...rename }, "api");
+  await snapshot();
+  await call({ op: "arm", agent: first.agent }, "api");
+  const second = await call(machine("Muse Personal", "muse"));
+  assert.match(second.agent, /^[0-9a-f-]{36}$/);
+  await snapshot();
+  const create = { op: "createMachine", agent: second.agent, provider: "muse", name: "Muse Personal" };
+  await call({ ...machine(create.name, "muse"), ...create }, "api");
+  const ready = await snapshot();
+  assert.equal(ready.roles[second.agent], profile.job);
+  assert.equal(ready.agents.muse, profile.name);
+  await call({ op: "arm", agent: second.agent }, "api");
+  assert.deepEqual(sent, [rename, { op: "arm", agent: "muse" }, create, { op: "arm", agent: second.agent }]);
 });
 test("舊雲端只能使用原有 ID，新機永不退回同平台預設收件人", async (t) => {
   const sent = [];
