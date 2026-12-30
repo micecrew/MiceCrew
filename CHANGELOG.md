@@ -2,6 +2,7 @@
 
 ## 0.20.5 · Unreleased
 
+- Direct conversations show three dots while you wait for an assistant to pick up a task or reply. The dots stay still when reduced motion is enabled.
 - Open **⋯ → Language** in the sidebar to switch between all four languages. Arrow keys move focus and Escape closes one menu at a time.
 - Start with the first supported language in the system or browser preferences. A saved choice takes priority. The Mac app, browser workspace and pairing pages use consistent Chinese script and region rules.
 - Refresh Simplified Chinese labels, the opening animation and schedule reports. Generated assistant instructions stay in English.

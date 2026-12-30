@@ -159,6 +159,9 @@ const spanish = {
     taskInfo: "Detalles y acciones",
     priorDraft: "Aquí está tu borrador sin enviar. Revisa el destinatario.",
     pendingReport: "Esperando novedades.",
+    waitingPickup: "Esperando aceptación",
+    notifiedPickup: "Aviso enviado. Esperando aceptación",
+    waitingReply: "Esperando respuesta",
     unsentVersion:
       "La tarea ha cambiado. Revisa la última actualización antes de responder.",
     confirmLatest: "Revisado",

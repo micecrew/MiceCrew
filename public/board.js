@@ -515,6 +515,7 @@ function startReconnect(code) {
   if (code !== 429) reconnectTimer = setTimeout(retrySnapshot, 3000);
 }
 function showReconnect() {
+  $("replyStatus").replaceChildren();
   $("sync").textContent = tr("reconnecting");
   connectionHint();
   $("login").replaceChildren(
@@ -2843,6 +2844,7 @@ function clearChat() {
     "recentList",
     "highlights",
     "transcript",
+    "replyStatus",
     "turnActions",
     "threadFiles",
     "recipientMenu",
@@ -2995,6 +2997,7 @@ function setChatVisibility(chat) {
     $("memoryHint").hidden = true;
     $("quickReply").removeAttribute("aria-describedby");
     $("transcript").replaceChildren();
+    $("replyStatus").replaceChildren();
     $("threadFiles").replaceChildren();
     $("turnActions").replaceChildren();
     $("quickReply").value = "";
@@ -3296,6 +3299,35 @@ function conversationLine(
   }
   return line;
 }
+// A notification isn't a pickup. A claim has no report yet, and a follow-up
+// keeps the previous report in t.note until the assistant responds again.
+function replyStatusLabel(t) {
+  if (
+    t.personal ||
+    t.ext ||
+    t.schedule_id ||
+    reconnecting ||
+    t.delivery === "failed" ||
+    !authorized(t.agent)
+  )
+    return "";
+  if (t.status === "queued")
+    return tr(t.delivery === "sent" ? "notifiedPickup" : "waitingPickup");
+  if (t.status === "working" && (t.who === "owner" || !t.note))
+    return tr("waitingReply");
+  return "";
+}
+function renderReplyStatus(t, label) {
+  const row = $("replyStatus");
+  if (!label) return row.replaceChildren();
+  // Keep the animation and live region stable across unrelated refreshes.
+  if ($("transcript").dataset.task === taskKey(t) && row.textContent === label)
+    return;
+  const dots = el("span", "", "reply-dots");
+  dots.setAttribute("aria-hidden", "true");
+  dots.append(el("span"), el("span"), el("span"));
+  row.replaceChildren(avatar(t.agent), dots, el("span", label));
+}
 function buildTranscript(t) {
   const feed = $("transcript");
   const events = model.history
@@ -3338,7 +3370,6 @@ function buildTranscript(t) {
     );
     first.lastChild.before(details);
   }
-  feed.dataset.task = taskKey(t);
   const parts = [first];
   let lastNote = "";
   for (const h of events) {
@@ -3405,6 +3436,8 @@ function buildTranscript(t) {
     );
   }
   const sending = sendingTo(t);
+  const waiting = sending ? "" : replyStatusLabel(t);
+  renderReplyStatus(t, waiting);
   if (sending) {
     // A refresh may already include the first queued line while its POST is
     // completing. It must never appear twice.
@@ -3417,6 +3450,7 @@ function buildTranscript(t) {
       parts.push(row);
     }
   } else if (
+    !waiting &&
     !t.personal &&
     !closed(t) &&
     !t.ext &&
@@ -3435,6 +3469,7 @@ function buildTranscript(t) {
         "turn-event",
       ),
     );
+  feed.dataset.task = taskKey(t);
   feed.replaceChildren(...parts);
 }
 // Keep replies on the same task. A follow-up is a deliberate transition only
@@ -3498,6 +3533,7 @@ function renderThread() {
   if (!t) {
     $("headline").textContent = tr("recents");
     $("transcript").replaceChildren(el("p", tr("noLongerListed")));
+    $("replyStatus").replaceChildren();
     $("threadFiles").replaceChildren();
     return;
   }

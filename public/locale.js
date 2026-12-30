@@ -307,6 +307,9 @@ const messages = {
     "Your unsent draft is here. Check the recipient.",
   ],
   pendingReport: ["等待助理回報進度。", "Waiting for the next update."],
+  waitingPickup: ["等待接單", "Waiting for pickup"],
+  notifiedPickup: ["已通知，等待接單", "Notified. Waiting for pickup"],
+  waitingReply: ["等待回覆", "Waiting for a reply"],
   unsentVersion: [
     "任務已更新。請先看最新進度，再確認回覆。",
     "This task changed. Check the latest update before replying.",

@@ -2758,8 +2758,10 @@ async function verifyFollowUp(
     const hint = one("#memoryHint"),
       field = one("#quickReply");
     const button = one("#sendReply");
+    const replyStatus = one("#replyStatus");
     expect(
       !one("#replyBox").hidden &&
+        !replyStatus.childElementCount &&
         !hint.hidden &&
         hint.textContent.includes(tr("memoryHint")) &&
         hint.title === tr("memoryHelp") &&
@@ -2813,6 +2815,7 @@ async function verifyFollowUp(
         sent[0].answer === "Explain point two" &&
         !("detail" in sent[0]) &&
         activeTask()?.status === "working" &&
+        replyStatus.textContent === tr("waitingReply") &&
         one("#transcript").textContent.includes(originalNote) &&
         one("#transcript").textContent.includes(sent[0].answer) &&
         !one("#turnActions button") &&
@@ -2820,6 +2823,31 @@ async function verifyFollowUp(
         !sim.downloads.length,
       "Stay on the original task without copying earlier messages or downloading files",
     );
+    const dots = [...replyStatus.querySelectorAll(".reply-dots > span")];
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    expect(
+      dots.length === 3 &&
+        replyStatus.querySelector(".avatar.dot") &&
+        dots.every((dot) => dot.offsetWidth && dot.offsetHeight) &&
+        dots.every(
+          (dot) =>
+            getComputedStyle(dot).animationName === (reduce ? "none" : "reply-dot"),
+        ) &&
+        (reduce ||
+          new Set(dots.map((dot) => getComputedStyle(dot).animationDelay))
+            .size === 3),
+      "Waiting for a reply shows three staggered dots or a static reduced-motion bubble",
+    );
+    await refresh(true);
+    expect(dots[0].isConnected, "Polling does not restart the waiting animation");
+    const previousLanguage = language;
+    changeLanguage("es");
+    expect(
+      replyStatus.textContent === "Esperando respuesta" &&
+        replyStatus.querySelectorAll(".reply-dots").length === 1,
+      "Switch the waiting indicator to Spanish in an open conversation",
+    );
+    changeLanguage(previousLanguage);
     changeText("#quickReply", "What about the third?");
     let release;
     delay = new Promise((resolve) => {
@@ -2838,6 +2866,7 @@ async function verifyFollowUp(
     expect(
       !field.readOnly &&
         !button.disabled &&
+        !replyStatus.childElementCount &&
         sent.length === 1 &&
         one("#transcript").textContent.includes("What about the third?") &&
         one("#transcript").textContent.includes("Include links") &&
@@ -2855,6 +2884,7 @@ async function verifyFollowUp(
         sent[2].answer === "Include links" &&
         sent[1].version === firstVersion + 1 &&
         sent[2].version === firstVersion + 2 &&
+        replyStatus.querySelectorAll(".reply-dots").length === 1 &&
         field.value === "Working draft" &&
         !button.disabled &&
         one("#transcript").textContent.split("Include links").length === 2,
@@ -2865,6 +2895,7 @@ async function verifyFollowUp(
     expect(
       field.value === "Working draft" &&
         button.disabled &&
+        !replyStatus.childElementCount &&
         one("#turnActions .link").textContent === tr("confirmLatest"),
       "Review a new report before sending a pending draft",
     );
@@ -2886,6 +2917,7 @@ async function verifyFollowUp(
     expect(
       !one("#replyBox").hidden &&
         !field.value &&
+        !replyStatus.childElementCount &&
         one("#transcript").textContent.includes("Final report"),
       "Keep the composer available when the next answer finishes",
     );
@@ -2904,6 +2936,7 @@ async function verifyFollowUp(
     );
     expect(
       activeTask().status === "queued" &&
+        replyStatus.textContent === tr("waitingPickup") &&
         !one("#turnActions button") &&
         one("#transcript").textContent.includes("Before pickup"),
       "Keep a queued task claimable and show the added message",
@@ -2919,6 +2952,39 @@ async function verifyFollowUp(
       "Do not drop or silently replay a burst after failure",
     );
     changeText("#quickReply", "");
+    task.delivery = "sent";
+    await refresh(true);
+    expect(
+      replyStatus.textContent === tr("notifiedPickup"),
+      "A notification alone does not indicate pickup",
+    );
+    task.delivery = "failed";
+    await refresh(true);
+    expect(
+      !replyStatus.childElementCount &&
+        one("#transcript").textContent.includes(tr("notificationFailed")),
+      "Keep the notification failure visible instead of waiting dots",
+    );
+    task.delivery = null;
+    post(task.agent, "working", "");
+    await refresh(true);
+    expect(replyStatus.textContent === tr("waitingReply"), "Pickup awaits a first report");
+    for (const patch of [
+      { personal: true },
+      { ext: "tracked" },
+      { schedule_id: "slot" },
+      { agent: "duet" },
+      { agent: "grok" },
+      { status: "waiting" },
+      { status: "blocked" },
+      { status: "cancelled" },
+    ]) {
+      expect(!replyStatusLabel({ ...task, ...patch }), "No wait on " + JSON.stringify(patch));
+    }
+    one("#backThread").click();
+    expect(!replyStatus.childElementCount, "Leaving a thread clears waiting dots");
+    openThread(task);
+    expect(replyStatus.textContent === tr("waitingReply"), "Reopen a pending thread");
     for (const when of ["before", "after"]) {
       Object.assign(task, { status: "queued", who: "owner", note: "" });
       await refresh(true);
